@@ -6574,4 +6574,43 @@ document.getElementById('nextBtn').onclick=function(event){
  all=false;step=next;errors={};render();scrollForm();
 };
 if(currentPage==='form'&&pendingCoverEdit467())document.getElementById('saveBtn').hidden=true;
+// v469: copy a draft/pending CN into an independent draft with a one-time name suffix.
+copyReportRow=function(id){
+ const source=reportRows.find(row=>row.id===id);
+ if(!source||source.policyOnly||source.coverNote||!['บันทึกแบบร่าง','รอพิจารณา'].includes(source.status)){toast('คัดลอกได้เฉพาะแบบร่างหรือคำขอ CoverNote รอพิจารณา');return false}
+ let code;try{code=nextCoverCode()}catch(error){toast(error.message);return false}
+ const record=eeClone(source.record),newId=newReportId(),date=todayISO(),name=String(source.record.K||source.title||'').replace(/(?:\s*\(คัดลอก\))+$/u,'')+' (คัดลอก)';
+ for(const key of ['_issuedCoverNoteNumber','_policyRequestNumber','_sourceCoverNoteNumber','_sourceCoverId','_pendingMockVersion','_copyOpened470'])delete record[key];
+ Object.assign(record,{K:name,_reportId:newId,_coverNumber:code,_requestNumber:code,_createdDate:date,_ack:false,_quoteChecked:false,_copiedRequest469:true});
+ record._documents=documentsOf(record).map(document=>({...eeClone(document),checked:false}));
+ const copy={id:newId,code,title:name,created:date,status:'บันทึกแบบร่าง',reviewed:false,seenBy:[reportViewerId],creator:printActor374(),record,history:[]};
+ if(!commitRows([copy,...reportRows]))return false;
+ closeReportPopover(false);reportDashboard='all';reportQuery='';reportFilters={status:'',from:'',to:''};reportPage=1;reportSort='created';reportDescending=true;
+ const search=document.getElementById('reportSearch');if(search)search.value='';
+ if(currentPage==='cn-search263')cnSearchRender263();else renderReport();toast('คัดลอกเป็น '+code+' แล้ว');return copy;
+};
+// Only copied requests use a directly editable school name; no render/save hook adds the suffix again.
+const schoolBefore469=school;
+school=function(...args){
+ const html=schoolBefore469(...args),record=records[current];if(!record?._copiedRequest469||policyEditContext)return html;
+ const root=document.createElement('div');root.innerHTML=html;const control=root.querySelector('#f-K');if(!control)return html;
+ root.querySelector('#newSchoolName179')?.closest('.field')?.remove();
+ const input=document.createElement('input');input.type='text';input.id='f-K';input.dataset.k='K';input.setAttribute('value',record.K||'');input.required=true;input.setAttribute('aria-required','true');input.placeholder='กรอกชื่อสถานศึกษา';input.maxLength=300;control.replaceWith(input);
+ return root.innerHTML;
+};
+// v470: the copy suffix stays until the copied request is actually opened.
+school=schoolBefore469;
+function prepareCopyEntry470(id){
+ const row=reportRows.find(row=>row.id===id);if(!row?.record?._copiedRequest469||row.record._copyOpened470)return true;
+ const updated=eeClone(row),name=String(updated.record.K||updated.title||'').replace(/(?:\s*\(คัดลอก\))+$/u,'');
+ updated.record.K=name;updated.title=name;updated.record._copyOpened470=true;
+ if(!commitRows(reportRows.map(item=>item.id===id?updated:item)))return false;
+ return true;
+}
+const draftOpenBefore470=startDraftEdit;
+startDraftEdit=function(id){if(!prepareCopyEntry470(id))return;return draftOpenBefore470(id)};
+const detailOpenBefore470=cnOpenReadOnly292;
+cnOpenReadOnly292=function(id){if(!prepareCopyEntry470(id))return;return detailOpenBefore470(id)};
+const considerationOpenBefore470=openConsideration;
+openConsideration=function(id){if(!prepareCopyEntry470(id))return;return considerationOpenBefore470(id)};
 </script></body></html>
