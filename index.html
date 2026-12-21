@@ -7082,4 +7082,20 @@ function removeWithdrawnCover489(){
 removeWithdrawnCover489();
 if(currentPage==='report')renderReport();
 
+
+// v495: show the complete issue list before moving the user back into the form.
+function submissionIssuesPopup495(issues,fix){const messages=[...new Set(issues.map(value=>String(value||'').trim()).filter(Boolean))];openModal('<h2>ยังส่งพิจารณาไม่ได้</h2><p>พบข้อมูลที่ยังไม่ครบหรือไม่ถูกต้อง '+messages.length+' รายการ กรุณาแก้ไขก่อนส่งพิจารณา</p><div class="notice warn" role="alert"><ul>'+messages.map(message=>'<li>'+escapeHTML(message)+'</li>').join('')+'</ul></div><div class="modal-actions"><button type="button" class="btn" data-close>ปิด</button><button type="button" class="btn dark" id="submissionFix495">แก้ไขข้อมูล</button></div>');document.getElementById('submissionFix495').onclick=()=>{closeModal();fix()}}
+function focusSubmissionIssue495(record,fieldErrors){errors=fieldErrors;const first=Object.keys(errors)[0];all=false;if(first)step=draftFieldStep(first);entryGate=false;render();scrollForm();if(first){const input=document.getElementById('f-'+first)||[...document.querySelectorAll('#formArea [data-k],#formArea [data-meta]')].find(element=>element.dataset.k===first||'_'+element.dataset.meta===first);if(input){input.focus();input.scrollIntoView({behavior:'smooth',block:'center'})}}}
+const submissionBefore495=askSubmission;
+askSubmission=function(options={}){
+ if(pendingCoverEdit467()&&!options.record)return submissionBefore495(options);
+ const record=options.record||records[current],row=reportRows.find(item=>item.id===record?._reportId);
+ if(!record||row&&!editableStatus(row.status))return submissionBefore495(options);
+ if(!options.record)totals();const fieldErrors={...validate(record),...importErrors(record)},issues=[...validationIssues(record),...Object.values(fieldErrors)];
+ if(issues.length)return submissionIssuesPopup495(issues,()=>{if(options.record&&row)editCoverFromReport(row.id);else focusSubmissionIssue495(record,fieldErrors)});
+ return submissionBefore495(options);
+};
+const policyIssuesBefore495=showPolicyIssues;
+showPolicyIssues=function(record,issues,id=null){if(!policyEditContext)return policyIssuesBefore495(record,issues,id);const fieldErrors=validate(record);return submissionIssuesPopup495(issues,()=>focusSubmissionIssue495(record,fieldErrors))};
+
 </script></body></html>
