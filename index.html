@@ -2996,7 +2996,7 @@ const psBeforePage=showCoverPage;
 showCoverPage=function(page,options={}){$('#policyExplorerView')?.setAttribute('hidden','');return psBeforePage(page,options)};
 function psEnter(){if(policyEditContext){requestLeavePolicyEditor(()=>{if(psEnter())psRender()});return false}if(draftEditContext){requestCancelDraftEdit();return false}if(ee&&currentPage==='endorsement-edit-flow'){eeLeave(()=>{if(psEnter())psRender()});return false}showCoverPage('report');$('#reportView').hidden=true;let view=$('#policyExplorerView');if(!view){view=document.createElement('section');view.id='policyExplorerView';$('.main').appendChild(view)}view.hidden=false;currentPage='policy-explorer';$('.header-title>span').textContent='ค้นหากรมธรรม์';$('.breadcrumbs>span:first-child').textContent='Policy';$('.breadcrumbs strong').textContent=ps.id?'รายละเอียดกรมธรรม์':'ค้นหากรมธรรม์';document.querySelectorAll('.appnav [data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav==='policy-search'));return true}
 function psOpenSearch(){ps.id=null;if(psEnter())psRender();window.scrollTo({top:0})}
-function psOpenItem(id,tab='overview'){const item=policyItem(id);if(!item){toast('ไม่พบกรมธรรม์');return}closeReportPopover(false);if(item.status===policyStatuses.draft){ps.id=null;openPolicyEditor(id);return}if(item.status===policyStatuses.pending){ps.id=null;openPolicyDetail(id,false);return}ps.id=id;ps.tab=tab;ps.memberQuery='';ps.memberType='';ps.memberPage=1;if(psEnter())psRender();window.scrollTo({top:0})}
+function psOpenItem(id,tab='overview'){const item=policyItem(id);if(!item){toast('ไม่พบกรมธรรม์');return}closeReportPopover(false);if([policyStatuses.draft,policyStatuses.pending].includes(item.status)){ps.id=null;openPolicyDetail(id,false);return}ps.id=id;ps.tab=tab;ps.memberQuery='';ps.memberType='';ps.memberPage=1;if(psEnter())psRender();window.scrollTo({top:0})}
 document.addEventListener('click',event=>{if(event.target.closest('[data-nav="policy-search"]')){event.preventDefault();event.stopImmediatePropagation();psOpenSearch()}},true);
 function psSelect(id,label,values,value){return `<div class="field"><label for="${id}">${label}</label><select id="${id}"><option value="">ทั้งหมด</option>${values.map(v=>`<option value="${escapeHTML(v)}" ${v===value?'selected':''}>${escapeHTML(v)}</option>`).join('')}</select></div>`}
 function psFiltered(){const q=ps.query.toLocaleLowerCase('th');return policyItems().filter(item=>{const r=item.record;return (!ps.status||psStatus(item)===ps.status)&&(!ps.province||r.A===ps.province)&&(!ps.plan||r.AB===ps.plan)&&(!ps.school||item.title.toLocaleLowerCase('th').includes(ps.school.toLocaleLowerCase('th')))&&(!ps.from||r.Q>=ps.from)&&(!ps.to||r.P<=ps.to)&&(ps.mode==='insured'||!q||[item.policyNumber,item.code,item.title,r._policySearchMeta?.applicationId].some(v=>String(v||'').toLocaleLowerCase('th').replace(/\s+/g,'').includes(q.replace(/\s+/g,''))))}).flatMap(item=>ps.mode==='insured'?rosterRows(item.record).filter(r=>(!ps.type||r.type===ps.type)&&(!q||[r.name,r.identity,r.customerId,item.policyNumber,item.code,item.title].some(v=>String(v||'').toLocaleLowerCase('th').replace(/\s+/g,'').includes(q.replace(/\s+/g,''))))).map(person=>({item,person})):[{item}])}
@@ -4938,21 +4938,21 @@ for(const button of document.querySelectorAll('.nav-endorsement300 .nav-submenu2
 // Pending Policy requests use the same read-only detail shell as issued policies.
 let poPending306=null,poReturn306='queue';
 const poOpenBefore306=openPolicyDetail,poRenderBefore306=psRenderItem;
-openPolicyDetail=function(id,reviewMode=false){const item=policyItem(id);if(!reviewMode&&item?.status===policyStatuses.pending){
+openPolicyDetail=function(id,reviewMode=false){const item=policyItem(id);if(!reviewMode&&[policyStatuses.draft,policyStatuses.pending].includes(item?.status)){
  const returnTo=currentPage==='policy-explorer'?'search':'queue';
  ps.id=id;ps.tab='overview';ps.memberQuery='';ps.memberType='';ps.memberPage=1;
  if(!psEnter()){ps.id=null;return}
  poPending306=id;poReturn306=returnTo;policyDetailId=id;psRenderItem();window.scrollTo({top:0});return;
  }poPending306=null;return poOpenBefore306(id,reviewMode)};
 function poBack306(){const destination=poReturn306;poPending306=null;ps.id=null;if(destination==='search')psOpenSearch();else openPolicyReport()}
-psRenderItem=function(){poRenderBefore306();const item=policyItem(ps.id);if(!item||item.status!==policyStatuses.pending)return;
+psRenderItem=function(){poRenderBefore306();const item=policyItem(ps.id);if(!item||![policyStatuses.draft,policyStatuses.pending].includes(item.status))return;
  poPending306=item.id;const root=$('#policyExplorerView');root.querySelector('.report-heading h1').textContent='รายละเอียดคำขอกรมธรรม์ PA นักเรียน';
  const hero=root.querySelector('.ps-hero');if(hero){const caption=hero.querySelector('.smi-item-caption'),number=hero.querySelector('.smi-item-number');if(caption)caption.textContent='รายละเอียดคำขอกรมธรรม์';if(number)number.textContent='เลขที่รายการ: '+item.code;}
  root.querySelectorAll('[data-ps-print],[data-ps-endorse],[data-policy-decision],[data-policy-action]').forEach(button=>button.remove());
  const label=poReturn306==='search'?'กลับหน้าค้นหา':'กลับคิวงานกรมธรรม์';const top=root.querySelector('#psBack');if(top){top.textContent='‹ '+label;top.onclick=poBack306}root.querySelectorAll('[data-ps-back]').forEach(button=>button.textContent=label);
  $('.header-title>span').textContent='รายละเอียดคำขอกรมธรรม์';$('.breadcrumbs strong').textContent='รายละเอียดคำขอกรมธรรม์';document.querySelectorAll('.appnav [data-nav]').forEach(button=>button.classList.toggle('active',button.dataset.nav===(poReturn306==='search'?'policy-search':'policy-report')));
 };
-document.addEventListener('click',event=>{const back=event.target.closest('#policyExplorerView [data-ps-back]');if(back&&poPending306===ps.id&&policyItem(ps.id)?.status===policyStatuses.pending){event.preventDefault();event.stopImmediatePropagation();poBack306()}},true);
+document.addEventListener('click',event=>{const back=event.target.closest('#policyExplorerView [data-ps-back]');if(back&&poPending306===ps.id&&[policyStatuses.draft,policyStatuses.pending].includes(policyItem(ps.id)?.status)){event.preventDefault();event.stopImmediatePropagation();poBack306()}},true);
 
 function ceMore309(row){return `<button type="button" class="report-more" data-ce-more309="${escapeHTML(row.id)}" aria-label="เมนูรายการ ${escapeHTML(row.number)}" aria-haspopup="menu">${muiIcon('MoreHorizFilled',20)}</button>`}
 function ceCards309(rows){return rows.length?'<div class="report-cards">'+rows.map(row=>`<article class="report-card"><div class="report-card-head"><button type="button" class="report-code-link" data-ce-view279="${escapeHTML(row.id)}">${escapeHTML(row.number)}</button>${ceMore309(row)}</div><h3>${escapeHTML(row.school)}</h3><p>${ceTypes279[row.type]}</p><p>${escapeHTML(row.sourceNumber)}</p>${ceCoverStatusMarkup438(row)}</article>`).join('')+'</div>':'<div class="report-empty">ไม่พบรายการสลักหลัง CoverNote ตามเงื่อนไข</div>'}
@@ -7441,5 +7441,45 @@ function coverEditBanner521(){
 const formRenderBefore521=render;
 render=function(...args){const result=formRenderBefore521(...args);coverEditBanner521();return result};
 if(currentPage==='form')coverEditBanner521();
+
+
+// v522: submit a draft from the same full-page review layout used for policy consideration.
+let policySubmitContext522=null;
+const policyDetailOpenBefore522=openPolicyDetail;
+openPolicyDetail=function(...args){policySubmitContext522=null;return policyDetailOpenBefore522(...args)};
+requestPolicyStatusChange=function(id){
+ const item=policyItem(id);if(!item||item.status!==policyStatuses.draft)return;
+ closeReportPopover(false);policySubmitContext522={id};policyDetailId=id;policyDetailTab=4;poPending306=null;ps.id=null;
+ showCoverPage('policy-detail');window.scrollTo({top:0,behavior:'instant'});
+};
+function confirmPolicySubmit522(id){
+ const item=policyItem(id);if(!item||item.status!==policyStatuses.draft||policySubmitContext522?.id!==id)return;
+ const issues=policyIssues(item.record);if(issues.length){showPolicyIssues(item.record,issues,id);return}
+ const expected=item.version,snapshot=eeClone(item.record);
+ openModal('<h2>ยืนยันส่งพิจารณากรมธรรม์</h2>'+trackingInfo([['เลขที่รายการ',item.code],['สถานศึกษา',item.title],['สถานะปัจจุบัน',item.status],['สถานะหลังยืนยัน',policyStatuses.pending]])+'<p>ตรวจสอบข้อมูลครบถ้วนแล้ว พร้อมส่งคำขอเข้าคิวรอพิจารณากรมธรรม์</p><div id="policySubmitError522" class="decision-error" role="alert"></div><div class="modal-actions"><button type="button" class="btn" data-close>กลับไปตรวจสอบ</button><button type="button" class="btn dark" id="policySubmitConfirm522">ยืนยันส่งพิจารณา</button></div>');
+ document.getElementById('policySubmitConfirm522').onclick=function(){
+  const currentItem=policyItem(id),error=document.getElementById('policySubmitError522');
+  if(!currentItem||currentItem.status!==policyStatuses.draft||currentItem.version!==expected){error.textContent='ข้อมูลคำขอเปลี่ยนไป กรุณาเปิดรายการและตรวจสอบใหม่';return}
+  this.disabled=true;
+  const saved=commitPolicyItem(id,snapshot,policyStatuses.pending,expected,'ส่งพิจารณากรมธรรม์');
+  if(!saved){this.disabled=false;if(error.isConnected)error.textContent='ยังส่งพิจารณาไม่ได้ กรุณาตรวจสอบข้อมูลหรือลองใหม่';return}
+  policySubmitContext522=null;closeModal();policyReportState.group='pending';policyReportState.page=1;openPolicyReport();toast('ส่งพิจารณาเรียบร้อย');
+ };
+}
+const policyDetailRenderBefore522=renderPolicyDetail;
+renderPolicyDetail=function(reviewMode=false){
+ const item=policyItem(policyDetailId),submit=policySubmitContext522?.id===item?.id&&item?.status===policyStatuses.draft;
+ const result=policyDetailRenderBefore522(submit?true:reviewMode);if(!submit)return result;
+ const root=document.getElementById('policyDetailView'),button=root.querySelector('[data-policy-action="status"]');
+ root.querySelector('.policy-single-review')?.classList.add('policy-submit522');
+ const caption=root.querySelector('.consider-item-heading .smi-item-caption');if(caption)caption.textContent='เปลี่ยนเป็นรอพิจารณากรมธรรม์';
+ document.querySelector('.header-title>span').textContent='เปลี่ยนเป็นรอพิจารณากรมธรรม์';document.querySelector('.breadcrumbs strong').textContent='หน้าคิวงานกรมธรรม์ / เปลี่ยนเป็นรอพิจารณา';
+ if(button){button.removeAttribute('data-policy-action');button.id='policySubmit522';button.textContent='เปลี่ยนเป็นรอพิจารณากรมธรรม์';button.onclick=()=>confirmPolicySubmit522(item.id)}
+ return result;
+};
+
+const policyPageBefore522=showCoverPage;
+showCoverPage=function(...args){const result=policyPageBefore522(...args);if(currentPage==='policy-detail'&&policySubmitContext522?.id===policyDetailId&&policyItem(policyDetailId)?.status===policyStatuses.draft){document.querySelector('.header-title>span').textContent='เปลี่ยนเป็นรอพิจารณากรมธรรม์';document.querySelector('.breadcrumbs strong').textContent='หน้าคิวงานกรมธรรม์ / เปลี่ยนเป็นรอพิจารณา'}return result};
+
 
 </script></body></html>
