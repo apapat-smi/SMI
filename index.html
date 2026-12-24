@@ -7238,7 +7238,7 @@ function requestCoverageUpgrade515(r,type,column){
  const issue=issues.find(item=>item.type===type&&item.column===column)||issues[0];
  r._coverageManual523=true;r._custom=changedCoverage515(r);coveragePending515=null;
  if(document.getElementById('coverageAcknowledge523'))return;
- const direction=issue.side==='above'?'เกินวงเงินสูงสุด (Max)':'ต่ำกว่าวงเงินขั้นต่ำ (Min)';
+ const direction=issue.side==='above'?'ส่วนที่เกินวงเงินสูงสุด':'ส่วนที่ต่ำกว่าวงเงินขั้นต่ำ';
  openModal('<div class="coverage-alert523 coverage-range524 coverage-layout525"><h2>วงเงินไม่อยู่ในช่วงรหัสแผน</h2><div class="coverage-plan525"><p class="coverage-range-code524">รหัสแผนที่เลือก <strong>'+escapeHTML(issue.code)+'</strong></p><p class="coverage-range-benefit524"><b>ความคุ้มครอง</b><span> '+escapeHTML(issue.label)+' · '+(issue.type==='students'?'นักเรียน':'ครู / บุคลากร')+'</span></p><dl class="coverage-range-values524"><div><dt>วงเงินขั้นต่ำ (Min)</dt><dd>'+amount375(issue.range.min)+' บาท</dd></div><div><dt>วงเงินสูงสุด (Max)</dt><dd>'+(Number.isFinite(issue.range.max)?amount375(issue.range.max)+' บาท':'ไม่จำกัด')+'</dd></div></dl></div><section class="coverage-entered527"><h3>วงเงินที่ระบุ</h3><dl class="coverage-result525"><div><dt>วงเงินที่ระบุ</dt><dd><strong>'+amount375(issue.value)+' บาท</strong></dd></div><div class="coverage-range-difference525" role="alert"><dt>'+direction+'</dt><dd><strong>'+amount375(issue.difference)+' บาท</strong></dd></div></dl></section><p class="coverage-guide525">กรุณาเปลี่ยนรหัสแผนใหม่ให้รองรับวงเงินที่ระบุด้วยตนเอง</p></div><div class="modal-actions"><button type="button" class="btn dark" id="coverageAcknowledge523" data-close>รับทราบ</button></div>');
  document.querySelector('#modalRoot .modal')?.classList.add('transaction-compact518','coverage-dialog527');
 }
@@ -7582,5 +7582,26 @@ const coverageStyle529=document.createElement('style');coverageStyle529.textCont
 .coverage-entered527 h3{font-weight:600}
 .coverage-layout525 .coverage-range-values524 dd{font-weight:600}
 `;document.head.append(coverageStyle529);
+
+
+// v531: a phone number is required when a user adds an insured manually.
+const insuredPersonEditorBefore531=insuredPersonEditor;
+insuredPersonEditor=function(row,options={}){
+ const adding=!options.original&&/^เพิ่ม/.test(String(options.title||'')),message='กรุณาระบุเบอร์โทรศัพท์ผู้เอาประกัน';
+ const configured=adding?{...options,save:function(person){
+  if(!String(person.phone||'').trim()){
+   const input=document.querySelector('#modalRoot [data-insured-field="phone"]');if(input){input.setAttribute('aria-invalid','true');input.closest('.field')?.classList.add('invalid');input.focus()}
+   return message;
+  }
+  return options.save(person);
+ }}:options;
+ const result=insuredPersonEditorBefore531(row,configured);if(!adding)return result;
+ const input=document.querySelector('#modalRoot [data-insured-field="phone"]');if(!input)return result;
+ input.required=true;input.setAttribute('aria-required','true');input.setAttribute('aria-describedby','insuredNameError');
+ const field=input.closest('.field'),label=field?.querySelector('label');if(label&&!label.querySelector('.req'))label.insertAdjacentHTML('beforeend',' <span class="req">*</span>');
+ field?.querySelectorAll('.modehint').forEach(hint=>{if(/ไม่บังคับ/.test(hint.textContent))hint.remove()});
+ input.addEventListener('input',()=>{input.removeAttribute('aria-invalid');field?.classList.remove('invalid');const error=document.getElementById('insuredNameError');if(error?.textContent===message)error.textContent=''});
+ return result;
+};
 
 </script></body></html>
