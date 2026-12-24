@@ -7198,7 +7198,7 @@ const printHistoryStyle509=document.createElement('style');printHistoryStyle509.
 
 // v515: editable benefits, same-plan limits and confirmed range upgrades (demo ranges).
 function coverageFamily515(plan){return String(plan?.code||'').replace(/^\d+\s*/,'')}
-function coverageRange515(plan){const cap=Number(String(plan?.code||'').match(/^\d+/)?.[0]||0)*1000;return {min:coverageFamily515(plan)==='EZN'?(cap===100000?0:cap-50000+.01):Math.max(0,cap-10000+.01),max:plan?.code==='200 AZ'?Infinity:cap}}
+function coverageRange515(plan){const cap=Number(String(plan?.code||'').match(/^\d+/)?.[0]||0)*1000;return {min:coverageFamily515(plan)==='EZN'?(cap===100000?0:cap-50000+1):Math.max(0,cap-10000+1),max:plan?.code==='200 AZ'?Infinity:cap}}
 function purchasableCoverage515(r,limit){if(typeof limit.value==='number'&&limit.value>0)return true;const plan=planRow250(r);if(!plan)return false;return planMaster250.some(item=>item.group===plan.group&&item.name===plan.name&&coverageFamily515(item)===coverageFamily515(plan)&&item.agreements.includes(r._masterAgreement250)&&masterLimits250(item,r._masterAgreement250).some(candidate=>candidate.column===limit.column&&typeof candidate.value==='number'&&candidate.value>0))}
 canEditCoverage387=function(r,limit){return purchasableCoverage515(r,limit)};
 // Retain the selected real plan code. Replacing it with "custom" on every edit is no longer used.
@@ -7218,24 +7218,35 @@ let coveragePending515=null;
 const closeBefore515=closeModal;
 closeModal=function(...args){coveragePending515=null;return closeBefore515(...args)};
 function syncCoverageField515(r,type,column){const input=document.querySelector('#formArea [data-master-limit251="'+column+'"][data-master-person251="'+type+'"]');if(!input)return;const state=coverageState515(r);input.value=benefitNumber410(state.amounts[type][column]);input.classList.toggle('master-limit266-changed',Number(state.amounts[type][column]||0)!==Number(state.base[type]?.[column]||0))}
+function coverageRangeIssues524(r){
+ const state=coverageState515(r);if(!state)return [];const range=coverageRange515(state.plan),issues=[];
+ for(const type of ['students','teachers'])for(const limit of state.limits){
+  if(!purchasableCoverage515(r,limit))continue;
+  const raw=state.amounts[type]?.[limit.column],value=Number(raw);if(raw===''||!Number.isFinite(value)||value<0)continue;
+  // Benefits below the code's minimum in the master (e.g. medical sublimits) retain their own lower limits.
+  const codeBenefit=typeof limit.value==='number'&&limit.value>=range.min&&limit.value>0;
+  const edited=value!==Number(state.base[type]?.[limit.column]??limit.value);
+  const side=value>range.max?'above':codeBenefit&&edited&&value<range.min?'below':null;
+  if(side)issues.push({type,column:limit.column,label:limit.label,value,side,difference:Math.round((side==='above'?value-range.max:range.min-value)*100)/100,range,code:state.plan.code});
+ }
+ return issues;
+}
+function coverageRangeText524(range){return amount375(range.min)+' – '+(Number.isFinite(range.max)?amount375(range.max):'ไม่จำกัด')+' บาท'}
 function requestCoverageUpgrade515(r,type,column){
- const state=coverageState515(r),peak=coveragePeak515(r);if(!state||peak<=coverageRange515(state.plan).max)return;
- const proposed=eeClone(state.amounts),target=coverageCandidate515(r,peak),previous=state.accepted[type]?.[column]??state.base[type]?.[column]??0;
- state.amounts[type][column]=previous;r._custom=changedCoverage515(r);syncCoverageField515(r,type,column);
- const signature=coverageSignature515(r),oldRate=Number(r.AI)||0,newRate=target?Math.round(oldRate*(target.teacherMinimum/state.plan.teacherMinimum)*100)/100:0,people=Number(r.L||0)+Number(r.N||0),oldTotal=Math.round(oldRate*people*100)/100,newTotal=Math.round(newRate*people*100)/100;
- const oldCode=state.plan.code;
-
- const ceiling518=coverageRange515(state.plan).max;
-
- openModal('<div class="coverage-upgrade518 coverage-upgrade519"><h2>'+(target?'ยืนยันเปลี่ยนแผนความคุ้มครอง':'วงเงินเกินช่วงแผนที่รองรับ')+'</h2><div class="coverage-condition518"><b>เงื่อนไขการเปลี่ยนแผน</b><p>วงเงินไม่เกิน <strong>'+amount375(ceiling518)+' บาท</strong> ใช้รหัสแผนเดิมได้ หากเกิน ต้องเปลี่ยนเป็นรหัสแผนที่รองรับวงเงินที่ระบุ</p><p class="coverage-excess519" role="alert">วงเงินที่ระบุ '+amount375(peak)+' บาท เกินช่วงของแผน '+escapeHTML(oldCode)+' (สูงสุด '+amount375(ceiling518)+' บาท)</p></div>'+(target?'<h3 class="coverage-code-title519">รหัสแผน</h3><div class="tablewrap"><table class="coverage-plan-table518"><thead><tr><th>รายการ</th><th>เดิม</th><th>ใหม่</th></tr></thead><tbody><tr><td>รหัสแผน</td><td>'+escapeHTML(oldCode)+'</td><td><strong>'+escapeHTML(target.code)+'</strong></td></tr></tbody></table></div><p class="coverage-confirm-note518">เมื่อยืนยัน ระบบจะเปลี่ยนรหัสแผนและปรับเบี้ยประกันตามแผนใหม่<br>หากยกเลิก จะกลับไปใช้วงเงินและแผนเดิม</p>':'<p class="notice warn">ยังไม่มีแผนในตระกูลนี้ที่รองรับวงเงินดังกล่าว กรุณาลดวงเงินหรือเลือกแผนอื่น</p>')+'<div id="coverageUpgradeError515" class="decision-error" role="alert"></div><div class="modal-actions"><button class="btn" data-close>'+(target?'ยกเลิก':'ปิด')+'</button>'+(target?'<button class="btn dark" id="coverageUpgradeConfirm515">ยืนยันเปลี่ยนแผน</button>':'')+'</div></div>');
- if(!target)return;const context={r,type,column,signature};coveragePending515=context;
- document.getElementById('coverageUpgradeConfirm515').onclick=()=>{if(coveragePending515!==context||records[current]!==r||coverageSignature515(r)!==signature){document.getElementById('coverageUpgradeError515').textContent='ข้อมูลเปลี่ยนไป กรุณาปรับวงเงินและตรวจสอบใหม่';return}proposed.planId=target.id;proposed.agreement=r._masterAgreement250;r.AB=target.code;r._masterGroup250=target.group;r.AC=target.name;r._masterAmounts251=proposed;delete r._basePlanCode477;delete r._customCoverage477;applyMasterPlan250(r);r.AI=newRate;r._autoPremium=true;r.AJ=newTotal;r._coverageAccepted515=eeClone(r._masterAmounts251);r._custom=changedCoverage515(r);r._ack=false;r._quoteChecked=false;confirmed=false;closeModal();totals();render()};
+ const state=coverageState515(r);if(!state)return;
+ const issues=coverageRangeIssues524(r);if(!issues.length){delete r._coverageManual523;return}
+ const issue=issues.find(item=>item.type===type&&item.column===column)||issues[0];
+ r._coverageManual523=true;r._custom=changedCoverage515(r);coveragePending515=null;
+ if(document.getElementById('coverageAcknowledge523'))return;
+ const direction=issue.side==='above'?'เกินวงเงินสูงสุด (Max)':'ต่ำกว่าวงเงินขั้นต่ำ (Min)';
+ openModal('<div class="coverage-alert523 coverage-range524 coverage-layout525"><h2>วงเงินไม่อยู่ในช่วงรหัสแผน</h2><div class="coverage-plan525"><p class="coverage-range-code524">รหัสแผนที่เลือก <strong>'+escapeHTML(issue.code)+'</strong></p><p class="coverage-range-benefit524"><b>ความคุ้มครอง</b><span> '+escapeHTML(issue.label)+' · '+(issue.type==='students'?'นักเรียน':'ครู / บุคลากร')+'</span></p><dl class="coverage-range-values524"><div><dt>วงเงินขั้นต่ำ (Min)</dt><dd>'+amount375(issue.range.min)+' บาท</dd></div><div><dt>วงเงินสูงสุด (Max)</dt><dd>'+(Number.isFinite(issue.range.max)?amount375(issue.range.max)+' บาท':'ไม่จำกัด')+'</dd></div></dl></div><section class="coverage-entered527"><h3>วงเงินที่ระบุ</h3><dl class="coverage-result525"><div><dt>วงเงินที่ระบุ</dt><dd><strong>'+amount375(issue.value)+' บาท</strong></dd></div><div class="coverage-range-difference525" role="alert"><dt>'+direction+'</dt><dd><strong>'+amount375(issue.difference)+' บาท</strong></dd></div></dl></section><p class="coverage-guide525">กรุณาเปลี่ยนรหัสแผนใหม่ให้รองรับวงเงินที่ระบุด้วยตนเอง</p></div><div class="modal-actions"><button type="button" class="btn dark" id="coverageAcknowledge523" data-close>รับทราบ</button></div>');
+ document.querySelector('#modalRoot .modal')?.classList.add('transaction-compact518','coverage-dialog527');
 }
 window.addEventListener('input',event=>{const input=event.target,column=input.dataset.masterLimit251,type=input.dataset.masterPerson251;if(currentPage!=='form'||!column||!['students','teachers'].includes(type))return;event.stopImmediatePropagation();const r=records[current],state=coverageState515(r),limit=state?.limits.find(limit=>limit.column===column);if(!limit)return;if(!purchasableCoverage515(r,limit)){state.amounts[type][column]=0;syncCoverageField515(r,type,column);return}const raw=input.value.replace(/,/g,'').trim(),value=raw===''?'':Number(raw),key='_masterLimit251_'+type+'_'+column;state.amounts[type][column]=value;delete errors[key];const valid=value!==''&&Number.isFinite(value)&&value>=0;input.setAttribute('aria-invalid',String(!valid));if(!valid)errors[key]='กรุณาระบุวงเงินตั้งแต่ 0 ขึ้นไป';if(valid&&coveragePeak515(r)<=coverageRange515(state.plan).max)state.accepted[type][column]=value;input.classList.toggle('master-limit266-changed',valid&&value!==Number(state.base[type]?.[column]||0));r._custom=changedCoverage515(r);r._ack=false;r._quoteChecked=false;confirmed=false;},true);
 window.addEventListener('change',event=>{const input=event.target,column=input.dataset.masterLimit251,type=input.dataset.masterPerson251;if(currentPage!=='form'||!column||!['students','teachers'].includes(type))return;const r=records[current],state=coverageState515(r),value=state?.amounts[type]?.[column];if(value!==''&&Number.isFinite(Number(value))&&Number(value)>=0)requestCoverageUpgrade515(r,type,column);},true);
 document.addEventListener('click',event=>{if(coveragePending515&&event.target.closest('#nextBtn,#saveBtn,#draftSubmitBtn,[data-step]')){event.preventDefault();event.stopImmediatePropagation()}},true);
 const coverageIssuesBefore515=masterPlanIssues250;
-masterPlanIssues250=function(r,group=null){const issues=coverageIssuesBefore515(r,group);if(group!==null&&group!==2)return issues;const state=coverageState515(r);if(!state)return issues;for(const type of ['students','teachers'])for(const limit of state.limits){const value=state.amounts[type]?.[limit.column],key='_masterLimit251_'+type+'_'+limit.column;if(!purchasableCoverage515(r,limit)&&Number(value||0)!==0)issues[key]='ความคุ้มครองนี้ไม่สามารถซื้อเพิ่มได้';else if(Number(value)>coverageRange515(state.plan).max)issues[key]='กรุณายืนยันเปลี่ยนแผนก่อนส่งพิจารณา'}return issues};
+masterPlanIssues250=function(r,group=null){const issues=coverageIssuesBefore515(r,group);if(group!==null&&group!==2)return issues;const state=coverageState515(r);if(!state)return issues;for(const type of ['students','teachers'])for(const limit of state.limits){const value=state.amounts[type]?.[limit.column],key='_masterLimit251_'+type+'_'+limit.column;if(!purchasableCoverage515(r,limit)&&Number(value||0)!==0)issues[key]='ความคุ้มครองนี้ไม่สามารถซื้อเพิ่มได้';else if(Number(value)>coverageRange515(state.plan).max)issues[key]='กรุณาเลือกรหัสแผนที่รองรับวงเงินก่อนส่งพิจารณา'}return issues};
 const coverageStyle515=document.createElement('style');coverageStyle515.textContent='.master-limit251-input:disabled{background:#f2f4f6!important;color:#7b8188!important;cursor:not-allowed}.master-limit251-input.master-limit266-changed{color:#007ac2!important;-webkit-text-fill-color:#007ac2!important;font-weight:600!important}';document.head.append(coverageStyle515);
 
 // v517: restore v515 plan upgrades; show successful transaction results as dialogs.
@@ -7481,5 +7492,95 @@ renderPolicyDetail=function(reviewMode=false){
 const policyPageBefore522=showCoverPage;
 showCoverPage=function(...args){const result=policyPageBefore522(...args);if(currentPage==='policy-detail'&&policySubmitContext522?.id===policyDetailId&&policyItem(policyDetailId)?.status===policyStatuses.draft){document.querySelector('.header-title>span').textContent='เปลี่ยนเป็นรอพิจารณากรมธรรม์';document.querySelector('.breadcrumbs strong').textContent='หน้าคิวงานกรมธรรม์ / เปลี่ยนเป็นรอพิจารณา'}return result};
 
+
+
+// v523: manual plan/rate choice preserves the user's entered coverage in the same plan family.
+const manualPlanBefore523=selectMaster250;
+selectMaster250=function(r,key,value){
+ const state=r._coverageManual523?coverageState515(r):null,saved=state?{plan:state.plan,amounts:eeClone(state.amounts),base:eeClone(state.base),rate:r.AI,agreement:r._masterAgreement250}:null;
+ const result=manualPlanBefore523(r,key,value),plan=planRow250(r);
+ if(saved&&key==='code'&&plan&&plan.agreements.includes(saved.agreement)){r._masterAgreement250=saved.agreement;applyMasterPlan250(r)}
+ if(saved&&plan&&plan.group===saved.plan.group&&plan.name===saved.plan.name&&coverageFamily515(plan)===coverageFamily515(saved.plan)&&r._masterAgreement250===saved.agreement){
+  const defaults=eeClone(masterAmounts251(r)),baseline=eeClone(saved.base);for(const person of ['students','teachers'])for(const [column,value]of Object.entries(saved.amounts[person]||{})){if(Number(value)!==Number(saved.base[person]?.[column]||0))defaults[person][column]=value;else baseline[person][column]=defaults[person][column]??0}defaults.planId=plan.id;baseline.planId=plan.id;r._masterAmounts251=defaults;r._coverageBase515=baseline;r._coverageAccepted515=eeClone(defaults);r.AI=saved.rate;r._custom=changedCoverage515(r);
+  if(!coverageRangeIssues524(r).length)delete r._coverageManual523;
+ }else if(saved)delete r._coverageManual523;
+ return result;
+};
+const warningStyle523=document.createElement('style');warningStyle523.textContent='.coverage-alert523 .coverage-excess523{margin:12px 0!important;color:#b35d12;line-height:1.6}.coverage-alert523 .coverage-excess523 strong{white-space:nowrap}.coverage-alert523 p:last-child{color:#657580;font-size:14px}';document.head.append(warningStyle523);
+
+
+// v524: validate the same lower/upper boundaries that the acknowledgement dialog displays.
+const coverageValidationBefore524=masterPlanIssues250;
+masterPlanIssues250=function(r,group=null){const issues=coverageValidationBefore524(r,group);if(group!==null&&group!==2)return issues;for(const item of coverageRangeIssues524(r)){issues['_masterLimit251_'+item.type+'_'+item.column]='รหัส '+item.code+' รองรับ '+coverageRangeText524(item.range)+' · วงเงินที่ระบุ '+amount375(item.value)+' บาท '+(item.side==='above'?'เกิน Max ':'ขาดจาก Min ')+amount375(item.difference)+' บาท กรุณาเปลี่ยนรหัสแผน'}return issues};
+const rangeStyle524=document.createElement('style');rangeStyle524.textContent=`
+.coverage-range524 .coverage-range-code524{margin:12px 0 4px!important}
+.coverage-range524 .coverage-range-code524 strong{color:#007eae}
+.coverage-range524 .coverage-range-benefit524{font-size:14px;color:#657580;margin:0 0 14px!important}
+.coverage-range-values524{margin:0;padding:12px 14px;background:#f3f8fc;border:1px solid #dce8ef;border-radius:4px;display:grid;gap:10px}
+.coverage-range-values524>div{display:flex;justify-content:space-between;align-items:baseline;gap:14px;line-height:1.5}
+.coverage-range-values524 dt{color:#657580}
+.coverage-range-values524 dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.coverage-range-values524>div:last-child{border-top:1px solid #dce8ef;padding-top:10px}
+.coverage-range524 .coverage-excess523{font-weight:600}
+@media(max-width:420px){.coverage-range-values524{padding:12px}.coverage-range-values524>div{flex-wrap:wrap;gap:3px}.coverage-range-values524 dd{margin-left:auto}}
+`;document.head.append(rangeStyle524);
+
+
+// v525: separate the selected-plan range from the entered amount and its difference.
+const coverageLayoutStyle525=document.createElement('style');coverageLayoutStyle525.textContent=`
+.coverage-layout525 h2{font-size:22px!important;margin-bottom:18px!important}
+.coverage-plan525{border:1px solid #dfe4e8;border-radius:2px;padding:12px}
+.coverage-layout525 .coverage-plan525 .coverage-range-code524{font-weight:600;margin:0 0 14px!important}
+.coverage-layout525 .coverage-range-benefit524{line-height:1.6;font-size:14px;margin:0 0 14px!important}
+.coverage-layout525 .coverage-range-benefit524 b{font-weight:500;margin-right:8px}
+.coverage-layout525 .coverage-range-values524{background:#fff;border-color:#e0e4e7;border-radius:2px;padding:16px 10px;gap:16px}
+.coverage-layout525 .coverage-range-values524 dd{font-weight:400;color:#59666e}
+.coverage-layout525 .coverage-range-values524>div:last-child{padding-top:16px;border-color:#e7ebed}
+.coverage-result525{background:#f1f8fc;border:1px solid #e0ebf1;border-radius:2px;padding:16px 12px;margin:20px 0 0;display:grid;gap:16px}
+.coverage-result525>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;line-height:1.6}
+.coverage-result525 dt{color:#77828a;font-size:14px}
+.coverage-result525 dd{margin:0;text-align:right;font-size:16px;font-variant-numeric:tabular-nums}
+.coverage-result525>div+div{border-top:1px solid #e1ebf1;padding-top:12px}
+.coverage-range-difference525 dd{color:#007eae}
+.coverage-layout525 .coverage-guide525{font-size:14px;line-height:1.6;margin:12px 0 0!important}
+@media(max-width:420px){.coverage-plan525{padding:10px}.coverage-result525{padding:14px 10px}.coverage-result525>div{flex-wrap:wrap;gap:4px}.coverage-result525 dd{margin-left:auto}}
+`;document.head.append(coverageLayoutStyle525);
+
+
+// v527: entered-amount group and left-aligned acknowledgement match the supplied layout.
+const coverageStyle527=document.createElement('style');coverageStyle527.textContent=`
+#modalRoot .modal.coverage-dialog527{width:min(440px,100%)}
+.coverage-entered527{border:1px solid #dfe4e8;border-radius:3px;padding:12px;margin-top:16px}
+.coverage-entered527 h3{font-size:14px;font-weight:600;line-height:1.5;color:#657580;margin:0 0 16px}
+.coverage-entered527 .coverage-result525{margin:0;background:#f1f8fc;padding:16px 12px;gap:12px}
+.coverage-layout525 .coverage-guide525{margin-top:20px!important;font-size:13px}
+#modalRoot .coverage-dialog527 .modal-actions{justify-content:flex-start;margin-top:18px}
+@media(max-width:420px){.coverage-entered527{padding:10px}.coverage-entered527 .coverage-result525{padding:14px 10px}}
+`;document.head.append(coverageStyle527);
+
+
+// v528: open grouping and aligned wrapping for long benefit descriptions.
+const coverageStyle528=document.createElement('style');coverageStyle528.textContent=`
+#modalRoot .modal.coverage-dialog527{width:min(460px,100%);padding:30px}
+.coverage-layout525 h2{margin-bottom:28px!important}
+.coverage-plan525{border:0;padding:0;border-radius:0}
+.coverage-layout525 .coverage-plan525 .coverage-range-code524{margin-bottom:16px!important}
+.coverage-layout525 .coverage-range-benefit524{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:12px;align-items:start;margin-bottom:16px!important}
+.coverage-layout525 .coverage-range-benefit524 b{margin:0;white-space:nowrap}
+.coverage-layout525 .coverage-range-benefit524 span{min-width:0;overflow-wrap:anywhere}
+.coverage-entered527{border:0;padding:0;margin-top:28px;border-radius:0}
+.coverage-entered527 h3{margin-bottom:16px;font-weight:500}
+.coverage-layout525 .coverage-guide525{margin-top:24px!important}
+#modalRoot .coverage-dialog527 .modal-actions{margin-top:20px}
+@media(max-width:480px){#modalRoot .modal.coverage-dialog527{padding:22px}.coverage-layout525 h2{margin-bottom:24px!important}.coverage-layout525 .coverage-range-benefit524{gap:10px}}
+`;document.head.append(coverageStyle528);
+
+
+// v529: right-aligned acknowledgement and stronger entered-amount heading.
+const coverageStyle529=document.createElement('style');coverageStyle529.textContent=`
+#modalRoot .coverage-dialog527 .modal-actions{justify-content:flex-end}
+.coverage-entered527 h3{font-weight:600}
+.coverage-layout525 .coverage-range-values524 dd{font-weight:600}
+`;document.head.append(coverageStyle529);
 
 </script></body></html>
