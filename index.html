@@ -7794,4 +7794,156 @@ const policyBodyBefore539=psItemBody;
 psItemBody=function(item,source){const html=policyBodyBefore539(item,source);return policyRosterUnissued539(item.record)?html.replace(/\s*หรือ Customer ID/g,''):html};
 
 
+// v540: an optional policy roster must be complete when supplied.
+function policyRosterCount540(record){
+ const actual=Array.isArray(record?._insuredRoster)?record._insuredRoster.length:0,raw=Number(record?.L||0)+Number(record?.N||0),expected=Number.isFinite(raw)?raw:0;
+ const supplied=actual>0||(record?._policyAttachments||[]).some(doc=>doc.type==='insuredRoster');
+ return {actual,expected,supplied,difference:actual-expected,invalid:supplied&&actual!==expected};
+}
+rosterApprovalIssue415=function(record){const count=policyRosterCount540(record);return count.invalid?'จำนวนรายชื่อผู้เอาประกันไม่ตรงกับ Step 2: กำหนด '+money(count.expected)+' รายการ มีรายชื่อ '+money(count.actual)+' รายการ '+(count.difference<0?'ขาด ':'เกิน ')+money(Math.abs(count.difference))+' รายการ':''};
+function policyRosterPopup540(record){
+ const count=policyRosterCount540(record);if(!count.invalid)return false;
+ openModal('<div class="policy-roster-warning540"><h2>จำนวนรายชื่อผู้เอาประกันไม่ตรงกับที่กำหนด</h2><dl><div><dt>จำนวนที่กำหนด (Step 2)</dt><dd>'+money(count.expected)+' รายการ</dd></div><div><dt>จำนวนรายชื่อในตาราง</dt><dd>'+money(count.actual)+' รายการ</dd></div><div class="roster-difference540"><dt>'+(count.difference<0?'จำนวนที่ขาด':'จำนวนที่เกิน')+'</dt><dd>'+money(Math.abs(count.difference))+' รายการ</dd></div></dl><p class="modehint">กรุณาปรับรายชื่อให้ตรงกับจำนวนผู้เอาประกันที่ระบุใน Step 2 ก่อนดำเนินการต่อ</p><div class="modal-actions"><button type="button" class="btn dark" data-close>รับทราบ</button></div></div>');
+ document.querySelector('#modalRoot .modal')?.classList.add('policy-roster-count-modal540');return true;
+}
+const policyIssuesBefore540=policyIssues;
+policyIssues=function(record){return [...new Set([...policyIssuesBefore540(record),rosterApprovalIssue415(record)].filter(Boolean))]};
+const policyFormSaveBefore540=requestPolicyFormSave;
+requestPolicyFormSave=function(target=null){if(policyEditContext&&(target||policyEditContext.status)===policyStatuses.pending&&policyRosterPopup540(records[current]))return false;return policyFormSaveBefore540(target)};
+const commitPolicyItemBefore540=commitPolicyItem;
+commitPolicyItem=function(id,record,status,...args){if(status===policyStatuses.pending&&policyRosterPopup540(record))return false;return commitPolicyItemBefore540(id,record,status,...args)};
+const confirmPolicySubmitBefore540=confirmPolicySubmit522;
+confirmPolicySubmit522=function(id){const item=policyItem(id);if(item?.status===policyStatuses.draft&&policyRosterPopup540(item.record))return false;return confirmPolicySubmitBefore540(id)};
+const askPolicyDecisionBefore540=askPolicyDecision;
+askPolicyDecision=function(action){const item=policyItem(policyDetailId);if(action==='approve'&&item?.status===policyStatuses.pending&&policyRosterPopup540(item.record))return false;return askPolicyDecisionBefore540(action)};
+const commitPolicyDecisionBefore540=commitPolicyDecision;
+commitPolicyDecision=function(id,action,...args){const item=policyItem(id);if(action==='approve'&&item?.status===policyStatuses.pending&&policyRosterPopup540(item.record))return false;return commitPolicyDecisionBefore540(id,action,...args)};
+window.addEventListener('click',event=>{
+ if(!policyEditContext||currentPage!=='form')return;
+ const target=event.target.closest('#nextBtn,#draftSubmitBtn,[data-step]');if(!target||!target.closest('#formView')||target.disabled)return;
+ const forward=target.id==='nextBtn'&&step>=3||target.id==='draftSubmitBtn'||target.hasAttribute('data-step')&&Number(target.dataset.step)>3;
+ if(forward&&policyRosterCount540(records[current]).invalid){event.preventDefault();event.stopImmediatePropagation();policyRosterPopup540(records[current])}
+},true);
+const rosterMarkupBefore540=rosterTableMarkup;
+rosterTableMarkup=function(record,editable=false){
+ const html=rosterMarkupBefore540(record,editable);if(!policyRosterUnissued539(record))return html;
+ const root=document.createElement('div');root.innerHTML=html;const count=policyRosterCount540(record),label=root.querySelector('.policy-roster-header .modehint');
+ if(label){label.classList.add('policy-roster-progress540');label.textContent='จำนวนรายการผู้เอาประกัน '+money(count.actual)+' / '+money(count.expected)+' รายการ';label.insertAdjacentHTML('afterend','<small class="modehint policy-roster-progress-hint540">รายชื่อในตาราง / จำนวนที่กำหนดใน Step 2</small>')}
+ return root.innerHTML;
+};
+const rosterCountStyle540=document.createElement('style');rosterCountStyle540.textContent=`
+#modalRoot .modal.policy-roster-count-modal540{width:480px;max-width:calc(100vw - 32px)}
+.policy-roster-warning540 h2{font-size:22px;line-height:1.5;margin-bottom:20px}
+.policy-roster-warning540 dl{margin:0 0 16px;border:1px solid #dce4e9;border-radius:3px;padding:4px 16px}
+.policy-roster-warning540 dl>div{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid #e6ebef}
+.policy-roster-warning540 dl>div:last-child{border-bottom:0}
+.policy-roster-warning540 dt{color:#68787f}.policy-roster-warning540 dd{margin:0;font-weight:600;white-space:nowrap}
+.policy-roster-warning540 .roster-difference540 dd{color:#007AC2}
+.policy-roster-warning540 .modal-actions{margin-top:20px}
+.policy-roster-progress540{color:#007AC2;font-weight:600}.policy-roster-progress-hint540{display:block;margin-top:4px}
+`;document.head.append(rosterCountStyle540);
+
+// v541: reconcile the total, student and teacher roster counts independently.
+policyRosterCount540=function(record){
+ const rows=Array.isArray(record?._insuredRoster)?record._insuredRoster:[],number=value=>Number.isFinite(Number(value))?Number(value):0,students=number(record?.L||0),teachers=number(record?.N||0),supplied=rows.length>0||(record?._policyAttachments||[]).some(doc=>doc.type==='insuredRoster');
+ const groups=[{key:'total',label:'จำนวนรวม',actual:rows.length,expected:students+teachers},{key:'students',label:'จำนวนนักเรียน',actual:rows.filter(person=>String(person.type||'').trim()==='นักเรียน').length,expected:students},{key:'teachers',label:'จำนวนครู',actual:rows.filter(person=>['ครู','คุณครู'].includes(String(person.type||'').trim())).length,expected:teachers}].map(group=>({...group,difference:group.actual-group.expected}));
+ return {...groups[0],supplied,groups,invalid:supplied&&groups.some(group=>group.difference!==0)};
+};
+function rosterDifference541(group){return group.difference===0?'ครบ':(group.difference<0?'ขาด ':'เกิน ')+money(Math.abs(group.difference))+' รายการ'}
+rosterApprovalIssue415=function(record){const count=policyRosterCount540(record);return count.invalid?'จำนวนรายชื่อผู้เอาประกันไม่ตรงกับ Step 2: '+count.groups.filter(group=>group.difference!==0).map(group=>group.label+' กำหนด '+money(group.expected)+' รายการ มี '+money(group.actual)+' รายการ ('+rosterDifference541(group)+')').join(' · '):''};
+policyRosterPopup540=function(record){
+ const count=policyRosterCount540(record);if(!count.invalid)return false;
+ openModal('<div class="policy-roster-warning540"><h2>จำนวนรายชื่อผู้เอาประกันไม่ตรงกับที่กำหนด</h2><p class="modehint">ตรวจสอบจำนวนรวม จำนวนนักเรียน และจำนวนครู เทียบกับ รายชื่อใน Step 2</p><div class="tablewrap"><table class="roster-count-table541"><thead><tr><th scope="col">ประเภท</th><th scope="col">รายชื่อใน Step 2</th><th scope="col">รายชื่อในตาราง</th><th scope="col">ขาด / เกิน</th></tr></thead><tbody>'+count.groups.map(group=>'<tr class="'+(group.difference!==0?'roster-count-mismatch541':'')+'"><th scope="row">'+group.label+'</th><td>'+money(group.expected)+'</td><td class="roster-actual542">'+money(group.actual)+'</td><td>'+rosterDifference541(group)+'</td></tr>').join('')+'</tbody></table></div><p class="modehint roster-count-help541">รายชื่อจำนวนทั้ง 3 ส่วนต้องตรงกับ รายชื่อใน Step 2 ก่อนดำเนินการต่อ</p><div class="modal-actions"><button type="button" class="btn dark" data-close>รับทราบ</button></div></div>');
+ document.querySelector('#modalRoot .modal')?.classList.add('policy-roster-count-modal540','policy-roster-count-modal541');return true;
+};
+const rosterMarkupBefore541=rosterTableMarkup;
+rosterTableMarkup=function(record,editable=false){
+ const html=rosterMarkupBefore541(record,editable);if(!policyRosterUnissued539(record))return html;
+ const root=document.createElement('div');root.innerHTML=html;const label=root.querySelector('.policy-roster-progress540'),count=policyRosterCount540(record);
+ if(label)label.outerHTML='<div class="policy-roster-counts541">'+count.groups.map(group=>'<span class="roster-count541 '+(count.supplied&&group.difference!==0?'is-mismatch541':'')+'"><span>'+group.label+'</span><strong>'+money(group.actual)+' / '+money(group.expected)+'</strong><span>รายการ</span></span>').join('')+'</div>';
+ return root.innerHTML;
+};
+const rosterCountStyle541=document.createElement('style');rosterCountStyle541.textContent=`
+#modalRoot .modal.policy-roster-count-modal541{width:600px;max-width:calc(100vw - 32px)}
+.roster-count-table541{width:100%;font-size:14px;table-layout:auto!important;margin:0}
+.roster-count-table541 th,.roster-count-table541 td{padding:12px 10px!important;vertical-align:middle}
+.roster-count-table541 thead th{white-space:normal;text-align:center}
+.roster-count-table541 thead th:first-child{text-align:left}
+.roster-count-table541 tbody th{white-space:nowrap;font-weight:500;text-align:left;background:transparent;color:#334e5f}
+.roster-count-table541 td{text-align:center;white-space:nowrap}
+.roster-count-table541 .roster-count-mismatch541 td:last-child{font-weight:600;color:#007AC2}
+.roster-count-help541{margin-top:16px}
+.policy-roster-counts541{display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px;margin-top:6px;font-size:14px}
+.roster-count541{display:inline-flex;align-items:center;gap:6px;color:#68787f}
+.roster-count541 strong{color:#007AC2;font-weight:600;white-space:nowrap}
+@media(max-width:600px){.policy-roster-counts541{gap:8px 16px}.roster-count-table541{min-width:460px}}
+`;document.head.append(rosterCountStyle541);
+
+// v542: count cards and signed differences follow the roster warning layout.
+function rosterSignedDifference542(group){return (group.difference<0?'- ':group.difference>0?'+ ':'')+money(Math.abs(group.difference))+' รายการ'}
+const rosterCountStyle542=document.createElement('style');rosterCountStyle542.textContent=`
+.policy-roster-header:has(.policy-roster-counts541){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:24px}
+.policy-roster-counts541{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.roster-count541{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;min-height:88px;padding:16px 12px;border:1px solid #e2e6ea;border-radius:3px;background:#fff;box-shadow:0 1px 3px #00000004;font-size:12px}
+.roster-count541 strong{font-size:14px;color:#007AC2}
+.policy-roster-header:has(.policy-roster-counts541)>.policy-roster-toolbar-right{padding-top:24px}
+.policy-roster-progress-hint540{margin-top:12px}
+.roster-count-table541 .roster-actual542{color:#007AC2}
+.roster-count-table541 tbody tr:first-child{border-bottom:12px solid #fff}
+.roster-count-table541 tbody th{background:transparent!important;color:#53616a!important;font-weight:400}
+@media(max-width:1380px){.policy-roster-header:has(.policy-roster-counts541){grid-template-columns:1fr;gap:16px}.policy-roster-header:has(.policy-roster-counts541)>.policy-roster-toolbar-right{padding-top:0;justify-content:flex-end}}
+@media(max-width:600px){.policy-roster-counts541{grid-template-columns:1fr;gap:8px}.roster-count541{min-height:64px;font-size:14px;padding:14px 16px}.policy-roster-header:has(.policy-roster-counts541)>.policy-roster-toolbar-right{flex-wrap:wrap;justify-content:flex-start}}
+`;document.head.append(rosterCountStyle542);
+
+
+// v543: stack each insured-count card label, value and unit vertically.
+const rosterCountStyle543=document.createElement('style');rosterCountStyle543.textContent=`
+.policy-roster-counts541 .roster-count541{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;min-height:104px;padding:16px}
+.policy-roster-counts541 .roster-count541 strong{font-size:18px;line-height:1.5}
+.policy-roster-counts541 .roster-count541>span{font-size:13px;line-height:1.5}
+`;document.head.append(rosterCountStyle543);
+
+// v544: full-width roster count cards sit below the heading/action row.
+const rosterMarkupBefore544=rosterTableMarkup;
+rosterTableMarkup=function(record,editable=false){
+ const html=rosterMarkupBefore544(record,editable),root=document.createElement('div');root.innerHTML=html;
+ const cards=root.querySelector('.policy-roster-counts541'),header=cards?.closest('.policy-roster-header');
+ if(header){header.closest('.policy-roster-search-region')?.classList.add('roster-count-layout544');header.after(cards)}
+ return root.innerHTML;
+};
+const rosterCountStyle544=document.createElement('style');rosterCountStyle544.textContent=`
+.roster-count-layout544 .policy-roster-header{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px 24px;border-bottom:1px solid #e1e5e8;padding-bottom:16px;margin-bottom:16px}
+.roster-count-layout544 .policy-roster-header>.policy-roster-toolbar-right{border-left:0;padding-left:0;padding-top:0}
+.roster-count-layout544 .policy-roster-counts541{width:100%;margin:0 0 24px}
+.roster-count-layout544 .policy-roster-progress-hint540{margin-top:12px}
+@media(max-width:600px){.roster-count-layout544 .policy-roster-header>.policy-roster-toolbar-right{flex-wrap:wrap;justify-content:flex-start}}
+`;document.head.append(rosterCountStyle544);
+
+
+// v545: align the heading/actions centrally and refine count-card spacing.
+const rosterCountStyle545=document.createElement('style');rosterCountStyle545.textContent=`
+.roster-count-layout544 .policy-roster-header{align-items:center;padding-bottom:16px;margin-bottom:16px}
+.roster-count-layout544 .policy-roster-header>div:first-child h4{margin:0 0 12px}
+.roster-count-layout544 .policy-roster-header .policy-roster-progress-hint540{margin:0}
+.roster-count-layout544 .policy-roster-header>.policy-roster-toolbar-right{margin:0;padding:0;border:0;align-items:center}
+.roster-count-layout544 .policy-roster-counts541{gap:16px;margin:0 0 24px}
+.roster-count-layout544 .roster-count541{min-height:108px;border-radius:5px}
+@media(max-width:600px){.roster-count-layout544 .policy-roster-header{align-items:flex-start}.roster-count-layout544 .policy-roster-counts541{gap:12px}}
+`;document.head.append(rosterCountStyle545);
+
+
+// v546: a simple horizontal-rule count table and explicit shortage/excess wording.
+const rosterCountStyle546=document.createElement('style');rosterCountStyle546.textContent=`
+#modalRoot .modal.policy-roster-count-modal541{width:560px;max-width:calc(100vw - 32px)}
+.policy-roster-warning540>.modehint:first-of-type{margin-bottom:28px}
+.policy-roster-warning540 .tablewrap{border:0;border-radius:0;box-shadow:none}
+.roster-count-table541 tbody tr:first-child{border-bottom:0}
+.roster-count-table541 tbody tr{background:#fff!important}
+.roster-count-table541 th,.roster-count-table541 td{border-left:0!important;border-right:0!important;border-top:0;border-bottom:1px solid #ededed;padding:12px 8px!important}
+.roster-count-table541 thead th{background:#f1f7f9;color:#53616a;font-weight:500}
+.roster-count-table541 .roster-actual542{font-weight:600}
+.roster-count-table541 .roster-count-mismatch541 td:last-child{font-weight:400}
+.roster-count-help541{margin-top:28px}
+`;document.head.append(rosterCountStyle546);
+
 </script></body></html>
