@@ -3353,7 +3353,7 @@ field=function(key,opt={}){
  return html;
 };
 const cn166Render=render;
-render=function(){{const r=records[current];if(!r._directorPosition)r._directorPosition='ผู้อำนวยการสถานศึกษา';for(const k of ['L','N'])if(r[k]!==undefined)r[k]=String(r[k]);}cn166Render();};
+render=function(){{const r=records[current];for(const k of ['L','N'])if(r[k]!==undefined)r[k]=String(r[k]);}cn166Render();};
 // Keep digit-only input as a string; calculations derive numeric values separately.
 document.addEventListener('beforeinput',e=>{if(!e.target.matches('[data-cn-integer]')||!e.data)return;if(/\D/.test(e.data))e.preventDefault();},true);
 document.addEventListener('input',e=>{if(!e.target.matches('[data-cn-integer]'))return;e.stopImmediatePropagation();const input=e.target,k=input.dataset.k,r=records[current];if(!/^\d*$/.test(input.value))input.value=String(r[k]||'');r[k]=input.value;confirmed=false;r._ack=false;totals();updateCalc();},true);
@@ -3381,7 +3381,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('[data-cn-address-ope
 const cn166Reconcile=reconcileCoverLocation;
 reconcileCoverLocation=function(r,selectSchool=true){if(!policyEditContext)return;return cn166Reconcile(r,selectSchool);};
 const cn166RestoreSchool=restoreSavedSchool;
-restoreSavedSchool=function(r,source){cn166RestoreSchool(r,source);if(!policyEditContext&&!r._directorPosition)r._directorPosition='ผู้อำนวยการสถานศึกษา';};
+restoreSavedSchool=function(r,source){cn166RestoreSchool(r,source);};
 // CoverNote document tables expose counts, with filenames confined to the file viewer.
 const cn166DocumentTable=completeDocumentTable,cn166DocumentViews=new Map();let cn166DocumentSerial=0;
 completeDocumentTable=function(r,editable=false,reviewer=false,excludedKeys=[]){return section(editable?'เอกสารที่เกี่ยวข้อง':'เอกสารประกอบ',`<div class="tablewrap"><table class="policy-attachment-table"><thead><tr><th>ประเภทเอกสาร</th><th>จำนวนเอกสาร</th>${editable?'<th>แนบเอกสาร</th>':''}</tr></thead><tbody>${documentGroups(r).filter(t=>!excludedKeys.includes(t.key)).map(t=>{const key=String(++cn166DocumentSerial);cn166DocumentViews.set(key,{record:r,type:t.key,editable});return `<tr><td>${escapeHTML(t.label)}</td><td class="queue-count">${t.docs.length?`<button type="button" class="btn link cn-document-count" data-cn-document-count="${key}" aria-label="ดูเอกสาร ${escapeHTML(t.label)} ${t.docs.length} ไฟล์">${t.docs.length}</button>`:'0'}</td>${editable?`<td><button type="button" class="btn" data-policy-doc-upload="${t.key}">${muiIcon('UploadFileFilled',16)}แนบไฟล์</button><input type="file" hidden multiple data-policy-doc-input="${t.key}" aria-label="แนบ${escapeHTML(t.label)}"></td>`:''}</tr>`;}).join('')}</tbody></table></div>`);};
@@ -3978,7 +3978,7 @@ const en196Input=eeInput;
 eeInput=function(key,value,attributes=''){
  if(key!=='_directorPosition')return en196Input(key,value,attributes);
  const options=['ผู้อำนวยการสถานศึกษา','รองผู้อำนวยการสถานศึกษา','รักษาการผู้อำนวยการสถานศึกษา'];
- return `<select ${attributes}>${options.map(option=>`<option value="${escapeHTML(option)}" ${value===option?'selected':''}>${escapeHTML(option)}</option>`).join('')}</select>`;
+ return `<select ${attributes}><option value="" ${!value?'selected':''}>เลือกตำแหน่งผู้บริหารสถานศึกษา</option>${options.map(option=>`<option value="${escapeHTML(option)}" ${value===option?'selected':''}>${escapeHTML(option)}</option>`).join('')}</select>`;
 };
 // Temporarily omit the detail entry from the endorsement queue's action menu.
 const en196Menu=openEndorsementMenu;
@@ -4164,9 +4164,11 @@ async function readRosterFiles208(input,existing=[]){
 importPolicyRoster=async function(input){
  if(!input||!policyEditContext||policyRosterBusy)return;const files=Array.isArray(input)?input:[input];if(!files.length)return;const ctx=policyEditContext,record=records[current];rosterRows(record);const before=JSON.stringify({rows:record._insuredRoster||[],files:record._policyAttachments||[]});policyRosterBusy=true;
  try{const batch=await readRosterFiles208(files,rosterRows(eeClone(record)));if(policyEditContext!==ctx||records[current]!==record)return;
+ if(rejectPolicyRosterImport547(record,batch.rows,files))return;
  openModal(`<h2>ตรวจสอบรายชื่อก่อนนำเข้า</h2><p>นำเข้า ${batch.docs.length} ไฟล์ · ${batch.rows.length} รายชื่อ</p><p class="modehint">เพิ่มต่อจากรายชื่อเดิม ${rosterRows(record).length} รายการ · รวมหลังนำเข้า ${rosterRows(record).length+batch.rows.length} รายการ</p>${importDocumentMarkup208(batch.docs)}<div id="policyImportPreview215"></div><div class="decision-error" id="rosterBatchError208" role="alert"></div><div class="modal-actions"><button type="button" class="btn" data-close>ยกเลิก</button><button type="button" class="btn dark" id="confirmPolicyRoster">ยืนยันนำเข้ารายชื่อ</button></div>`);
  bindPolicyImportPreview215(batch.rows);
  $('#confirmPolicyRoster').onclick=()=>{if(policyEditContext!==ctx||records[current]!==record||before!==JSON.stringify({rows:record._insuredRoster||[],files:record._policyAttachments||[]})){$('#rosterBatchError208').textContent='ข้อมูลรายชื่อเปลี่ยนไป กรุณายกเลิกแล้วนำเข้าใหม่';return;}
+ if(rejectPolicyRosterImport547(record,batch.rows,files))return;
  record._insuredRoster=[...rosterRows(record),...batch.rows];record._policyAttachments=[...(record._policyAttachments||[]),...batch.docs];record._rosterImportedFrom=(record._policyAttachments||[]).filter(d=>d.type==='insuredRoster').map(d=>d.name).join(', ');record._ack=false;closeModal();render();toast('นำเข้า '+batch.docs.length+' ไฟล์ · เพิ่ม '+batch.rows.length+' รายชื่อแล้ว');};
  }catch(error){if(policyEditContext===ctx)openModal(`<h2>นำเข้ารายชื่อไม่สำเร็จ</h2><p>${escapeHTML(error.message)}</p><div class="modal-actions"><button type="button" class="btn" data-close>ปิด</button></div>`);}finally{policyRosterBusy=false;}
 };
@@ -7822,7 +7824,7 @@ window.addEventListener('click',event=>{
  if(!policyEditContext||currentPage!=='form')return;
  const target=event.target.closest('#nextBtn,#draftSubmitBtn,[data-step]');if(!target||!target.closest('#formView')||target.disabled)return;
  const forward=target.id==='nextBtn'&&step>=3||target.id==='draftSubmitBtn'||target.hasAttribute('data-step')&&Number(target.dataset.step)>3;
- if(forward&&policyRosterCount540(records[current]).invalid){event.preventDefault();event.stopImmediatePropagation();policyRosterPopup540(records[current])}
+ if(forward&&policyRosterOver547(records[current])){event.preventDefault();event.stopImmediatePropagation();policyRosterPopup540(records[current])}
 },true);
 const rosterMarkupBefore540=rosterTableMarkup;
 rosterTableMarkup=function(record,editable=false){
@@ -7845,7 +7847,7 @@ const rosterCountStyle540=document.createElement('style');rosterCountStyle540.te
 
 // v541: reconcile the total, student and teacher roster counts independently.
 policyRosterCount540=function(record){
- const rows=Array.isArray(record?._insuredRoster)?record._insuredRoster:[],number=value=>Number.isFinite(Number(value))?Number(value):0,students=number(record?.L||0),teachers=number(record?.N||0),supplied=rows.length>0||(record?._policyAttachments||[]).some(doc=>doc.type==='insuredRoster');
+ const rows=Array.isArray(record?._insuredRoster)?record._insuredRoster:[],number=value=>Number.isFinite(Number(value))?Number(value):0,students=number(record?.L||0),teachers=number(record?.N||0),supplied=rows.length>0;
  const groups=[{key:'total',label:'จำนวนรวม',actual:rows.length,expected:students+teachers},{key:'students',label:'จำนวนนักเรียน',actual:rows.filter(person=>String(person.type||'').trim()==='นักเรียน').length,expected:students},{key:'teachers',label:'จำนวนครู',actual:rows.filter(person=>['ครู','คุณครู'].includes(String(person.type||'').trim())).length,expected:teachers}].map(group=>({...group,difference:group.actual-group.expected}));
  return {...groups[0],supplied,groups,invalid:supplied&&groups.some(group=>group.difference!==0)};
 };
@@ -7945,5 +7947,53 @@ const rosterCountStyle546=document.createElement('style');rosterCountStyle546.te
 .roster-count-table541 .roster-count-mismatch541 td:last-child{font-weight:400}
 .roster-count-help541{margin-top:28px}
 `;document.head.append(rosterCountStyle546);
+
+// v547: shortages can proceed to review; additions may never exceed a type's limit.
+function policyRosterOver547(record){return policyRosterCount540(record).groups.some(group=>group.difference>0)}
+const rosterPopupBefore547=policyRosterPopup540;
+policyRosterPopup540=function(record,options={}){
+ if(!policyRosterOver547(record))return false;
+ const result=rosterPopupBefore547(record);if(!result)return false;
+ const root=document.querySelector('#modalRoot .policy-roster-warning540');
+ if(root){root.querySelector('h2').textContent='จำนวนรายชื่อผู้เอาประกันเกินที่กำหนด';root.querySelector('p.modehint').textContent='จำนวนรวม จำนวนนักเรียน และจำนวนครู ต้องไม่เกินที่ระบุใน Step 2';
+  root.querySelector('.roster-count-help541').textContent=options.files?(options.files.length>1?'ไม่สามารถนำเข้าชุดไฟล์นี้ได้':'ไม่สามารถนำเข้าไฟล์นี้ได้')+' กรุณาปรับรายชื่อให้ไม่เกินจำนวนที่กำหนดก่อนนำเข้าอีกครั้ง':options.manual?'ไม่สามารถบันทึกรายชื่อนี้ได้ กรุณาปรับประเภทหรือจำนวนให้ไม่เกินที่กำหนด':'กรุณาปรับรายชื่อหรือจำนวนใน Step 2 ให้ถูกต้องก่อนดำเนินการต่อ';
+ }
+ return true;
+};
+function rejectPolicyRosterImport547(record,people,files){
+ const candidate={...record,_insuredRoster:[...(record._insuredRoster||[]),...people]};
+ if(!policyRosterOver547(candidate))return false;
+ policyRosterPopup540(candidate,{files});return true;
+}
+const personEditorBefore547=insuredPersonEditor;
+insuredPersonEditor=function(person,options={}){
+ if(!policyRosterImport539())return personEditorBefore547(person,options);
+ const ctx=policyEditContext,record=records[current],index=(record._insuredRoster||[]).indexOf(person);
+ const guarded={...options,save:updated=>{
+  if(policyEditContext!==ctx||records[current]!==record)return 'คำขอเปลี่ยนไป กรุณาเปิดรายการใหม่';
+  const people=[...(record._insuredRoster||[])];if(index<0)people.push(updated);else people[index]=updated;
+  if(policyRosterOver547({...record,_insuredRoster:people})){
+   policyRosterPopup540({...record,_insuredRoster:people},{manual:true});
+   const ack=document.querySelector('#modalRoot .policy-roster-warning540 [data-close]');if(ack){ack.removeAttribute('data-close');ack.onclick=()=>{closeModal();if(policyEditContext===ctx&&records[current]===record)personEditorBefore547(updated,guarded)}}
+   return '';
+  }
+  return options.save(updated);
+ }};
+ return personEditorBefore547(person,guarded);
+};
+// Approval still uses the standard incomplete-information report, rather than a shortage popup.
+const policyDecisionBefore547=commitPolicyDecision;
+commitPolicyDecision=function(id,action,...args){const item=policyItem(id);if(action==='approve'&&item?.status===policyStatuses.pending&&policyRosterCount540(item.record).invalid&&!policyRosterOver547(item.record)){showPolicyIssues(item.record,policyIssues(item.record),id);return false}return policyDecisionBefore547(id,action,...args)};
+
+// v548: every policy-roster file input uses the validated importer, never generic attachment storage.
+function policyRosterFileInput548(input){return input instanceof HTMLInputElement&&input.type==='file'&&(input.hasAttribute('data-roster-input')||input.dataset.policyDocInput==='insuredRoster')}
+window.addEventListener('change',event=>{
+ if(currentPage!=='form'||!policyEditContext||!policyRosterFileInput548(event.target))return;
+ const input=event.target,files=Array.from(input.files||[]);
+ event.preventDefault();event.stopImmediatePropagation();
+ // Copy File objects first, then clear the native selection so a rejected file is never retained.
+ input.value='';
+ if(files.length)void importPolicyRoster(files);
+},true);
 
 </script></body></html>
