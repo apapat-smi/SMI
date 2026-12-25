@@ -2999,7 +2999,7 @@ function psOpenSearch(){ps.id=null;if(psEnter())psRender();window.scrollTo({top:
 function psOpenItem(id,tab='overview'){const item=policyItem(id);if(!item){toast('ไม่พบกรมธรรม์');return}closeReportPopover(false);if([policyStatuses.draft,policyStatuses.pending].includes(item.status)){ps.id=null;openPolicyDetail(id,false);return}ps.id=id;ps.tab=tab;ps.memberQuery='';ps.memberType='';ps.memberPage=1;if(psEnter())psRender();window.scrollTo({top:0})}
 document.addEventListener('click',event=>{if(event.target.closest('[data-nav="policy-search"]')){event.preventDefault();event.stopImmediatePropagation();psOpenSearch()}},true);
 function psSelect(id,label,values,value){return `<div class="field"><label for="${id}">${label}</label><select id="${id}"><option value="">ทั้งหมด</option>${values.map(v=>`<option value="${escapeHTML(v)}" ${v===value?'selected':''}>${escapeHTML(v)}</option>`).join('')}</select></div>`}
-function psFiltered(){const q=ps.query.toLocaleLowerCase('th');return policyItems().filter(item=>{const r=item.record;return (!ps.status||psStatus(item)===ps.status)&&(!ps.province||r.A===ps.province)&&(!ps.plan||r.AB===ps.plan)&&(!ps.school||item.title.toLocaleLowerCase('th').includes(ps.school.toLocaleLowerCase('th')))&&(!ps.from||r.Q>=ps.from)&&(!ps.to||r.P<=ps.to)&&(ps.mode==='insured'||!q||[item.policyNumber,item.code,item.title,r._policySearchMeta?.applicationId].some(v=>String(v||'').toLocaleLowerCase('th').replace(/\s+/g,'').includes(q.replace(/\s+/g,''))))}).flatMap(item=>ps.mode==='insured'?rosterRows(item.record).filter(r=>(!ps.type||r.type===ps.type)&&(!q||[r.name,r.identity,r.customerId,item.policyNumber,item.code,item.title].some(v=>String(v||'').toLocaleLowerCase('th').replace(/\s+/g,'').includes(q.replace(/\s+/g,''))))).map(person=>({item,person})):[{item}])}
+function psFiltered(){const q=ps.query.toLocaleLowerCase('th');return policyItems().filter(item=>{const r=item.record;return (!ps.status||psStatus(item)===ps.status)&&(!ps.province||r.A===ps.province)&&(!ps.plan||r.AB===ps.plan)&&(!ps.school||item.title.toLocaleLowerCase('th').includes(ps.school.toLocaleLowerCase('th')))&&(!ps.from||r.Q>=ps.from)&&(!ps.to||r.P<=ps.to)&&(ps.mode==='insured'||!q||[item.policyNumber,item.code,item.title,r._policySearchMeta?.applicationId].some(v=>String(v||'').toLocaleLowerCase('th').replace(/\s+/g,'').includes(q.replace(/\s+/g,''))))}).flatMap(item=>ps.mode==='insured'?rosterRows(item.record).filter(r=>(!ps.type||r.type===ps.type)&&(!q||[r.name,r.identity,(item.policyNumber?r.customerId:''),item.policyNumber,item.code,item.title].some(v=>String(v||'').toLocaleLowerCase('th').replace(/\s+/g,'').includes(q.replace(/\s+/g,''))))).map(person=>({item,person})):[{item}])}
 function psPagination(prefix,total,page,size){const pages=Math.max(1,Math.ceil(total/size)),offset=(page-1)*size;return `<div class="ee-pagination"><label>ข้อมูลต่อหน้า <select id="${prefix}Size">${[5,10,20,50].map(n=>`<option ${n===size?'selected':''}>${n}</option>`).join('')}</select></label><span>${total?offset+1:0}–${Math.min(total,offset+size)} จาก ${total} รายการ</span><span>หน้า ${page} / ${pages}</span><button class="btn link" id="${prefix}Prev" ${page<=1?'disabled':''}>‹</button><button class="btn link" id="${prefix}Next" ${page>=pages?'disabled':''}>›</button></div>`}
 function psRender(){const root=$('#policyExplorerView');if(!root)return;if(ps.id){psRenderItem();return}const all=policyItems(),rows=psFiltered(),pages=Math.max(1,Math.ceil(rows.length/ps.size));ps.page=Math.min(pages,Math.max(1,ps.page));const visible=rows.slice((ps.page-1)*ps.size,ps.page*ps.size),insured=ps.mode==='insured';root.innerHTML=`<div class="report-heading"><div><h1>ค้นหากรมธรรม์</h1><p>ค้นหาข้อมูลกรมธรรม์และผู้เอาประกัน</p></div></div><section class="report-panel"><nav class="ps-tabs"><button data-ps-mode="policy" class="${!insured?'active':''}">ค้นหากรมธรรม์</button><button data-ps-mode="insured" class="${insured?'active':''}">ค้นหาผู้เอาประกัน</button></nav><div class="ps-search-primary"><div class="field ps-query"><label for="psQuery">คำค้นหา</label><input id="psQuery" type="search" placeholder="${insured?'ชื่อ–นามสกุล / เลขบัตรประชาชน / Passport / Customer ID / เลขที่รายการ / เลขกรมธรรม์':'เลขที่รายการ / เลขที่กรมธรรม์ / ชื่อสถานศึกษา'}" value="${escapeHTML(ps.query)}"></div>${psSelect('psStatus','สถานะกรมธรรม์',[...psStates,policyStatuses.rejected,...(all.some(i=>psStatus(i)==='รอเริ่มคุ้มครอง')?['รอเริ่มคุ้มครอง']:[])],ps.status)}${insured?psSelect('psType','ประเภทผู้เอาประกัน',['นักเรียน','ครู'],ps.type):''}<button class="btn dark" id="psSearch">ค้นหา</button><button class="btn" id="psAdvanced" aria-expanded="${ps.advanced}">Filter</button><button class="btn link" id="psReset">ล้างตัวกรอง</button></div><div class="policy-cover-picker-filters" id="psFilters" ${ps.advanced?'':'hidden'}><div class="grid">${psSelect('psProvince','จังหวัด',[...new Set(all.map(i=>i.record.A).filter(Boolean))],ps.province)}${psSelect('psPlan','แผนประกัน',[...new Set(all.map(i=>i.record.AB).filter(Boolean))],ps.plan)}<div class="field"><label>ชื่อสถานศึกษา</label><input id="psSchool" value="${escapeHTML(ps.school)}"></div><div class="field"><label>ระยะเวลาคุ้มครองตั้งแต่</label><input type="date" id="psFrom" value="${ps.from}"></div><div class="field"><label>ถึงวันที่</label><input type="date" id="psTo" value="${ps.to}"></div></div><small class="modehint">ค้นหากรมธรรม์ที่มีระยะเวลาคุ้มครองทับซ้อนกับวันที่เลือก</small></div><div class="decision-error" id="psError" role="alert"></div><p class="modehint">พบ ${rows.length} ${insured?'รายชื่อ':'รายการ'}</p><div class="tablewrap"><table class="cover-report-table ${insured?'insured-search371':''}"><thead><tr>${(insured?['ชื่อ–นามสกุล','ประเภท','เลขบัตรประชาชน / Passport','Customer ID','เลขที่รายการ','เลขที่กรมธรรม์','สถานศึกษา','สถานะ','สร้างโดย','อื่น ๆ']:['เลขที่รายการ','เลขที่กรมธรรม์','สถานศึกษา','จังหวัด','แผน','เริ่มคุ้มครอง','สิ้นสุดคุ้มครอง','สถานะ','สร้างโดย','อื่น ๆ']).map(l=>'<th>'+l+'</th>').join('')}</tr></thead><tbody>${visible.map(({item,person})=>`<tr>${insured?`<td>${escapeHTML(person.name)}</td><td>${escapeHTML(person.type)}</td><td>${escapeHTML(person.identity||'—')}</td><td>${escapeHTML(person.customerId||'—')}</td><td>${escapeHTML(item.code||'—')}</td><td>${escapeHTML(item.policyNumber||'—')}</td><td>${escapeHTML(item.title)}</td>`:`<td><button class="report-code-link" data-ps-item="${escapeHTML(item.id)}">${escapeHTML(item.code||'—')}</button></td><td>${escapeHTML(item.policyNumber||'—')}</td><td>${escapeHTML(item.title)}</td><td>${escapeHTML(item.record.A||'—')}</td><td>${escapeHTML(item.record.AB||'—')}</td><td>${dateTH(item.record.P)}</td><td>${dateTH(item.record.Q)}</td>`}<td>${psBadge(item)}</td><td><span class="report-avatar" title="${escapeHTML(item.creator||'ผู้ใช้งาน')}" aria-label="${escapeHTML(item.creator||'ผู้ใช้งาน')}">SMI</span></td><td><button type="button" class="report-more" data-ps-more="${escapeHTML(item.id)}" data-ps-target="${insured?'insured':'overview'}" aria-label="การทำรายการ ${escapeHTML(item.policyNumber||item.code)}" aria-haspopup="menu">${muiIcon('MoreHorizFilled',20)}</button></td></tr>`).join('')||`<tr><td colspan="${10}" class="roster-empty">ไม่พบข้อมูลตามเงื่อนไขที่ค้นหา</td></tr>`}</tbody></table></div>${psPagination('ps',rows.length,ps.page,ps.size)}</section>`;psBindSearch();psBindRoot()}
 function psBindSearch(){const apply=()=>{const from=$('#psFrom').value,to=$('#psTo').value;if(from&&to&&from>to){$('#psError').textContent='กรุณาระบุช่วงวันที่ให้ถูกต้อง';return}Object.assign(ps,{query:$('#psQuery').value.trim(),status:$('#psStatus').value,type:$('#psType')?.value||'',province:$('#psProvince').value,plan:$('#psPlan').value,school:$('#psSchool').value.trim(),from,to,page:1});psRender()};$('#psSearch').onclick=apply;$('#psQuery').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();apply()}};$('#psStatus').onchange=apply;$('#psType')?.addEventListener('change',apply);$('#psAdvanced').onclick=()=>{ps.advanced=!ps.advanced;$('#psFilters').hidden=!ps.advanced;$('#psAdvanced').setAttribute('aria-expanded',String(ps.advanced))};$('#psReset').onclick=()=>{Object.assign(ps,{query:'',status:'',type:'',province:'',plan:'',school:'',from:'',to:'',page:1});psRender()};psBindPages('ps',()=>ps.page,n=>ps.page=n,()=>ps.size,n=>ps.size=n,psRender)}
@@ -3008,7 +3008,7 @@ const psTabs=[['overview','ภาพรวม'],['coverage','ความคุ�
 function psCoverSource(item){const own=reportRows.find(r=>r.id===item.id),sourceId=item.record._sourceCoverId;if(sourceId){const source=reportRows.find(r=>r.id===sourceId);if(source?.coverNote)return source}if(own?.coverNote)return own;const number=item.sourceCoverNoteNumber||item.record._sourceCoverNoteNumber;return number?reportRows.find(r=>r.coverNote?.number===number):null}
 function psRenderItem(){const item=policyItem(ps.id);if(!item){psOpenSearch();return}const r=item.record,source=psCoverSource(item),tabs=[...psTabs,...(source?[['covernote','ประวัติ CoverNote']]:[])];$('#policyExplorerView').innerHTML=`<div class="report-heading"><div><button class="btn link" id="psBack">‹ กลับหน้าค้นหา</button><h1>รายละเอียดกรมธรรม์ PA นักเรียน</h1><p>${escapeHTML(item.policyNumber||item.code)} · ${escapeHTML(item.title)}</p></div></div><section class="report-panel ps-hero"><div><h2>${escapeHTML(item.policyNumber||item.code)}</h2><p>${escapeHTML(item.title)}</p>${psBadge(item)}</div><div><p>คุ้มครอง ${coverageDate179(r.P,'P')} – ${coverageDate179(r.Q,'Q')}</p><p>แผน ${escapeHTML(r.AB||'—')} · ${escapeHTML(r.AC||'—')}</p></div></section><div class="report-kpis">${[[Number(r.L||0)+Number(r.N||0),'ผู้เอาประกันรวม'],[Number(r.L||0),'นักเรียน'],[Number(r.N||0),'ครู'],[premiumInteger357(r.AJ),'เบี้ยประกันรวม (บาท)']].map(([n,l])=>`<div class="stat"><b>${n}</b><small>${l}</small></div>`).join('')}</div><section class="report-panel ps-detail-layer"><nav class="ps-tabs ps-item-tabs">${tabs.map(([tab,label])=>`<button data-ps-tab="${tab}" class="${ps.tab===tab?'active':''}">${label}</button>`).join('')}</nav><div id="psItemBody">${psItemBody(item,source)}</div><footer class="ee-footer"><button class="btn" data-ps-back>กลับหน้าค้นหา</button></footer></section>`;$('#psBack').onclick=psOpenSearch;if(ps.tab==='insured')psBindMember();if(ps.tab==='claims')$('#psClaimQuery').oninput=e=>psRenderClaimTable(item,e.target.value);psBindRoot()}
 function psItemBody(item,source){const r=item.record,block=(title,keys)=>section(title,trackingInfo(keys.map(k=>[fieldLabel(k),['P','Q'].includes(k)?coverageDate179(r[k],k):r[k]??'—'])));if(ps.tab==='overview')return section('ข้อมูลกรมธรรม์',trackingInfo([['เลขที่กรมธรรม์',item.policyNumber||'ยังไม่ออกกรมธรรม์'],['เลขที่รายการ',item.code],['Application ID',r._policySearchMeta?.applicationId||r.E||'—'],['สถานะ',psStatus(item)],['วันที่สร้าง',dateTH(item.created)],['วันเริ่มคุ้มครอง',coverageDate179(r.P,'P')],['วันสิ้นสุดคุ้มครอง',coverageDate179(r.Q,'Q')],['แผนประกัน',r.AB]]))+block('ข้อมูลสถานศึกษา',['K','A','_district','_subdistrict','_postcode'])+(source?section('ข้อมูลต้นทางจาก CoverNote',trackingInfo([['เลขที่ CoverNote',source.coverNote.number],['เลขที่รายการ',source.code],['วันที่อนุมัติ',dateTH(source.coverNote.issuedDate)]])+`<button class="btn" data-ps-tab="covernote">ดูประวัติ CoverNote</button>`):'');if(ps.tab==='coverage')return applicationBenefitTables(r,false);if(ps.tab==='insured')return section('รายชื่อผู้เอาประกัน',`<div class="ps-member-toolbar"><input id="psMemberQuery" type="search" placeholder="ค้นหาชื่อ เลขบัตรประชาชน / Passport หรือ Customer ID" value="${escapeHTML(ps.memberQuery)}"><select id="psMemberType"><option value="">ทั้งหมด</option>${['นักเรียน','ครู'].map(v=>`<option ${ps.memberType===v?'selected':''}>${v}</option>`).join('')}</select><button class="btn" data-ps-export>ส่งออก Excel</button></div><div id="psMembers">${psMemberTable(item)}</div>`);if(ps.tab==='premium'){const meta=r._policySearchMeta||{};return section('ข้อมูลเบี้ยประกัน',trackingInfo([['เบี้ยต่อคน (บาท)',premiumInteger357(r.AI)],['เบี้ยประกันรวม (บาท)',premiumInteger357(r.AJ)],['จำนวนผู้เอาประกัน (คน)',Number(r.L||0)+Number(r.N||0)],['วันที่รับชำระ',meta.paidOn?dateTH(meta.paidOn):'ยังไม่มีข้อมูลรับชำระ'],['เลขอ้างอิงการชำระ',meta.paymentRef||'—']]))+section('ประวัติการรับชำระ',meta.paidOn?coverHistoryTable({history:[{at:meta.paidOn+'T00:00:00',action:'รับชำระเบี้ยประกัน',actor:'เจ้าหน้าที่รับประกัน (ข้อมูลตัวอย่าง)',reason:meta.paymentRef+' · '+premiumInteger357(r.AJ)+' บาท'}]}):'<p class="modehint">ยังไม่มีประวัติการรับชำระ</p>')}if(ps.tab==='docs')return psDocuments(item);if(ps.tab==='coordinator')return block('ข้อมูลครูผู้ประสานงาน',contactKeys)+block('ข้อมูลผู้บริหารสถานศึกษา',directorKeys)+section('ข้อมูลบัญชีสถานศึกษา',trackingInfo([['ธนาคาร',r._policySearchMeta?.bank||'—'],['เลขที่บัญชี',r._policySearchMeta?.accountNo||'—'],['ชื่อบัญชี',r._policySearchMeta?.accountName||'—']]));if(ps.tab==='history')return psHistory(item);if(ps.tab==='covernote'&&source)return section('ประวัติ CoverNote',trackingInfo([['เลขที่ CoverNote',source.coverNote.number],['เลขที่รายการ',source.code],['สถานศึกษา',source.title],['วันที่อนุมัติ',dateTH(source.coverNote.issuedDate)],['กำหนดชำระเบี้ย',dateTH(source.coverNote.dueDate)],['เลขที่กรมธรรม์ที่เชื่อมโยง',item.policyNumber||item.code]])+coverHistoryTable({history:source.history||[]}));if(ps.tab==='claims')return section('ประวัติการเคลม',`<div class="ps-member-toolbar"><input type="search" id="psClaimQuery" placeholder="ค้นหาเลขที่เคลมหรือชื่อผู้เอาประกัน"></div><div id="psClaims">${psClaimTable(item,'')}</div>`)+section('LOSS CLAIM',`<div class="tablewrap"><table><thead><tr><th>เลขที่กรมธรรม์</th><th>จำนวนเคลม</th><th>ยอดเคลมรวม</th><th>Loss Earn</th></tr></thead><tbody><tr><td>${escapeHTML(item.policyNumber||item.code)}</td><td>${psClaims(item).length}</td><td>${queueCurrency(psClaims(item).reduce((s,c)=>s+Number(c.amount||0),0))}</td><td>—</td></tr></tbody></table></div>`);return ''}
-function psMemberTable(item){const rows=rosterRows(item.record).map((r,i)=>({r,i})).filter(({r})=>(!ps.memberType||r.type===ps.memberType)&&rosterColumns.some(([k])=>String(r[k]||'').toLowerCase().includes(ps.memberQuery.toLowerCase())));const pages=Math.max(1,Math.ceil(rows.length/ps.size));ps.memberPage=Math.min(pages,Math.max(1,ps.memberPage));return `<p class="modehint">พบ ${rows.length} รายชื่อ</p><div class="tablewrap"><table><thead><tr><th>ลำดับ</th>${rosterColumns.map(([,l])=>'<th>'+l+'</th>').join('')}<th>การทำรายการ</th></tr></thead><tbody>${rows.slice((ps.memberPage-1)*ps.size,ps.memberPage*ps.size).map(({r,i})=>`<tr><td>${i+1}</td>${rosterColumns.map(([k])=>'<td>'+escapeHTML(r[k]||'—')+'</td>').join('')}<td><button class="btn link" data-ps-person="${i}">ดูรายละเอียด</button></td></tr>`).join('')||'<tr><td colspan="6" class="roster-empty">ยังไม่มีรายชื่อ หรือไม่พบรายชื่อตามเงื่อนไข</td></tr>'}</tbody></table></div>${psPagination('psMember',rows.length,ps.memberPage,ps.size)}`}
+function psMemberTable(item){const columns=rosterColumns.filter(([key])=>key!=='customerId'||!policyRosterUnissued539(item.record));const rows=rosterRows(item.record).map((r,i)=>({r,i})).filter(({r})=>(!ps.memberType||r.type===ps.memberType)&&columns.some(([k])=>String(r[k]||'').toLowerCase().includes(ps.memberQuery.toLowerCase())));const pages=Math.max(1,Math.ceil(rows.length/ps.size));ps.memberPage=Math.min(pages,Math.max(1,ps.memberPage));return `<p class="modehint">พบ ${rows.length} รายชื่อ</p><div class="tablewrap"><table><thead><tr><th>ลำดับ</th>${columns.map(([,l])=>'<th>'+l+'</th>').join('')}<th>การทำรายการ</th></tr></thead><tbody>${rows.slice((ps.memberPage-1)*ps.size,ps.memberPage*ps.size).map(({r,i})=>`<tr><td>${i+1}</td>${columns.map(([k])=>'<td>'+escapeHTML(r[k]||'—')+'</td>').join('')}<td><button class="btn link" data-ps-person="${i}">ดูรายละเอียด</button></td></tr>`).join('')||'<tr><td colspan="6" class="roster-empty">ยังไม่มีรายชื่อ หรือไม่พบรายชื่อตามเงื่อนไข</td></tr>'}</tbody></table></div>${psPagination('psMember',rows.length,ps.memberPage,ps.size)}`}
 function psBindMember(){const update=()=>{$('#psMembers').innerHTML=psMemberTable(policyItem(ps.id));psBindPages('psMember',()=>ps.memberPage,n=>ps.memberPage=n,()=>ps.size,n=>ps.size=n,update)};$('#psMemberQuery').oninput=e=>{ps.memberQuery=e.target.value;ps.memberPage=1;update()};$('#psMemberType').onchange=e=>{ps.memberType=e.target.value;ps.memberPage=1;update()};update()}
 function psDocuments(item){const docs=documentsOf(item.record);return section('รายการเอกสารและการพิมพ์',`<div class="ec-row-actions"><button class="btn" data-ps-print>พิมพ์ข้อมูลกรมธรรม์</button><button class="btn" data-ps-export>ส่งออกรายชื่อผู้เอาประกัน</button></div><div class="tablewrap"><table><thead><tr><th>ชื่อเอกสาร</th><th>จำนวนเอกสาร</th><th>รายละเอียด / ดาวน์โหลด</th></tr></thead><tbody>${docs.map((d,i)=>`<tr><td>${escapeHTML(d.type||d.name||'เอกสาร')}</td><td>${d.data?1:0}</td><td>${d.data?`<button class="btn link" data-ps-document="${i}">${escapeHTML(d.name||'ดาวน์โหลด')}</button>`:'ยังไม่มีไฟล์แนบ'}</td></tr>`).join('')||'<tr><td colspan="3">ยังไม่มีรายการเอกสาร</td></tr>'}</tbody></table></div>`)}
 function psPrintHistory(){try{return JSON.parse(localStorage.getItem('smi-policy-explorer-print-history-v1')||'[]')}catch{return []}}
@@ -4059,7 +4059,7 @@ const chunks=[],central=[];let offset=0;const u16=(v,n,x)=>v.setUint16(n,x,true)
 }
 rosterXlsxBytes=function(rows,record={},template=false){
  const xml=v=>String(v??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
- const names=['นักเรียน','บุคลากร','คำแนะนำ'],parts={},columns=[...insuredImportColumns204().filter(([key])=>!template||key!=='type'),...(template?[]:[['customerId','Customer ID']])],ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+ const names=['นักเรียน','บุคลากร','คำแนะนำ'],parts={},columns=[...insuredImportColumns204().filter(([key])=>!template||key!=='type'),...(template||policyRosterUnissued539(record)?[]:[['customerId','Customer ID']])],ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
  for(let i=0;i<2;i++){const people=rows.filter(r=>i===0?r.type!=='ครู':r.type==='ครู');const data=[columns.map(([key,label])=>label+(!['grade','studentId','birthDate','address','customerId','nationalId','passport'].includes(key)?' *':'')),...people.map(person=>{normalizeInsuredName(person);return columns.map(([k])=>k==='type'?(person.type==='ครู'?'คุณครู':person.type):k==='birthDate'?(person[k]?dateTH(person[k]):''):k==='nationalId'?(person.nationalId||(/^\d{13}$/.test(person.identity||'')?person.identity:'')):k==='passport'?(person.passport||(!/^\d{13}$/.test(person.identity||'')?person.identity:'')):person[k]||'')})];
  parts['xl/worksheets/sheet'+(i+1)+'.xml']=`<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="${ns}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols>${columns.map(([key],index)=>`<col min="${index+1}" max="${index+1}" width="24" customWidth="1"${['nationalId','passport'].includes(key)?' style="1"':''}/>`).join('')}</cols><sheetData>${data.map((r,n)=>`<row r="${n+1}">${r.map((v,j)=>`<c r="${String.fromCharCode(65+j)}${n+1}" t="inlineStr"><is><t xml:space="preserve">${xml(v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData>${identityTemplateValidation417(columns)}</worksheet>`;
  }
@@ -4132,7 +4132,7 @@ rosterTableMarkup=function(record,editable=false){
  const header=holder.querySelector('.policy-roster-header'),actions=header?.querySelector('.policy-roster-toolbar-right,.policy-roster-actions')||header;if(actions){const button=document.createElement('button');button.type='button';button.className='btn';button.dataset.rosterFull207=token;button.disabled=!rows.length;button.textContent='ดูข้อมูลทั้งหมด';actions.append(button);}return holder.innerHTML;
 };
 function showFullRoster207(record){
- const rows=rosterRows(eeClone(record)),columns=[...insuredImportColumns204(),['customerId','Customer ID']],state={query:'',page:1,size:10};
+ const rows=rosterRows(eeClone(record)),columns=[...insuredImportColumns204(),...(policyRosterUnissued539(record)?[]:[['customerId','Customer ID']])],state={query:'',page:1,size:10};
  openModal(`<div class="roster-full207-heading"><div><h2>รายชื่อผู้เอาประกัน · ข้อมูลทั้งหมด</h2><span class="modehint">ทั้งหมด ${rows.length} รายการ</span></div><button type="button" class="btn" data-close>ปิด</button></div><div class="en198-roster-toolbar"><div class="report-search">${muiIcon('SearchFilled',18)}<input id="rosterFullQuery207" type="search" aria-label="ค้นหาข้อมูลผู้เอาประกันทั้งหมด" placeholder="ค้นหาชื่อ เลขบัตรประชาชน Passport เบอร์โทร หรือ Customer ID"></div><button type="button" class="btn dark" id="rosterFullSearch207">ค้นหา</button></div><div id="rosterFullResults207"></div>`);
  const root=$('#modalRoot .modal');root.classList.add('roster-full207-modal');root.setAttribute('aria-label','รายชื่อผู้เอาประกัน ข้อมูลทั้งหมด');
  const draw=()=>{const q=state.query.trim().toLocaleLowerCase('th').replace(/\s+/g,''),matches=rows.map((person,index)=>({person,index})).filter(({person,index})=>!q||[index+1,person.name,...columns.map(([key])=>person[key])].some(v=>String(v||'').toLocaleLowerCase('th').replace(/\s+/g,'').includes(q)));const pages=Math.max(1,Math.ceil(matches.length/state.size));state.page=Math.max(1,Math.min(pages,state.page));const offset=(state.page-1)*state.size,result=root.querySelector('#rosterFullResults207');
@@ -7140,7 +7140,7 @@ function mainDocumentMarkup502(doc,ref){
  if(doc.render==='cn')return printDocument395('cover',doc.owner,ref);
  if(doc.render==='cne')return endorsementMarkup477(endorsementPrintData477(doc.request),ref);
  if(['po','receipt'].includes(doc.render)){const html=printDocument395('policy',doc.owner,{...ref,documentType415:doc.docType});return html;}
- const row=reportRows.find(row=>row.id===doc.coverId),item=policyItem(doc.owner),head='<article class="cn-print-document"><div class="print-reference395"><strong>'+escapeHTML(ref.label)+'</strong><span>เลขที่'+escapeHTML(ref.label)+': '+escapeHTML(ref.reference)+'</span></div><p class="cn-eyebrow">SMI · เอกสารตัวอย่างจาก Prototype</p><h2>'+escapeHTML(doc.type)+'</h2>'+trackingInfo([['เลขที่เอกสาร',doc.number],['เลขที่ CoverNote',row.coverNote.number],...(item?[['เลขที่กรมธรรม์',item.policyNumber]]:[]),['สถานศึกษา',item?.title||row.title],['ประเภทการสลักหลัง',doc.subtype]]);
+ const row=reportRows.find(row=>row.id===doc.coverId),item=policyItem(doc.owner),head='<article class="cn-print-document"><div class="print-reference395"><strong>'+escapeHTML(ref.label)+'</strong><span>เลขที่'+escapeHTML(ref.label)+': '+escapeHTML(ref.reference)+'</span></div><p class="cn-eyebrow">SMI · เอกสารตัวอย่างจาก Prototype</p><h2>'+escapeHTML(doc.type)+'</h2>'+trackingInfo([['เลขที่เอกสาร',doc.number],['เลขที่ CoverNote',row?.coverNote?.number||item?.sourceCoverNoteNumber||'—'],...(item?[['เลขที่กรมธรรม์',item.policyNumber]]:[]),['สถานศึกษา',item?.title||row.title],['ประเภทการสลักหลัง',doc.subtype]]);
  let content='';
  if(doc.render==='invoice')content='<p class="notice">ใบแจ้งหนี้ตัวอย่างสำหรับต้นแบบ</p>'+trackingInfo([['รายการ','เบี้ยประกันภัยสถานศึกษา'],['จำนวนเงิน (บาท)',amount375(item.record.AJ||0)],['เลขประจำตัวผู้เสียภาษี',item.record._schoolTaxId||'—']]);
  else if(doc.render==='poe'){const q=endorsementRows.find(q=>q.id===doc.request);content=erSupported(q)&&erRequest(q)?erContent(q,true):section('รายละเอียดการสลักหลัง',trackingInfo([['ประเภทสลักหลัง',q.type],['สถานะ',q.status],['เหตุผล',q.decision?.reason||q.reason||'—']]))}
@@ -7603,5 +7603,195 @@ insuredPersonEditor=function(row,options={}){
  input.addEventListener('input',()=>{input.removeAttribute('aria-invalid');field?.classList.remove('invalid');const error=document.getElementById('insuredNameError');if(error?.textContent===message)error.textContent=''});
  return result;
 };
+
+
+// v532: policy documents use the same main-document table and print workflow as CoverNote.
+const mainDocumentsBefore532=mainDocuments502;
+function policyMainDocuments532(item){
+ if(!item)return [];
+ const source=psCoverSource(item),docs=source?mainDocumentsBefore532(source).filter(doc=>doc.kind==='cover'||doc.owner===item.id):[];
+ const add=doc=>{if(!doc.number||docs.some(existing=>existing.key===doc.key))return;docs.push({...doc,coverId:source?.id||item.id,kind:'policy',owner:item.id,subtype:doc.subtype||'—'})};
+ if(item.policyNumber){
+  add({key:'po:'+item.id,number:item.policyNumber,type:'เอกสารกรมธรรม์',docType:'info',render:'po'});
+  for(const q of endorsementRows.filter(q=>(q.sourceKey==='policy:'+item.id||erRequest(q)?.source?.key==='policy:'+item.id)&&['อนุมัติสลักหลัง','อนุมัติ'].includes(q.status))){
+   const subtype=en186Type(q)||q.type||'—';
+   add({key:'poe:'+q.id,number:q.number,type:'เอกสารสลักหลัง '+subtype,docType:'endorsement',render:'poe',request:q.id,subtype});
+  }
+  add({key:'invoice:'+item.id,number:'INV-'+item.policyNumber,type:'ใบแจ้งหนี้',docType:'invoice',render:'invoice'});
+  add({key:'receipt:'+item.id,number:item.policyNumber+'-RECEIPT',type:'ใบเสร็จรับเงิน',docType:'receipt',render:'receipt'});
+  if(rosterRows(item.record).length)add({key:'names:'+item.id,number:item.policyNumber+'-NAMES',type:'ใบรายชื่อผู้เอาประกัน',docType:'names',render:'po'});
+ }
+ return docs;
+}
+mainDocuments502=function(row){return row._policyMain532?policyMainDocuments532(policyItem(row._policyMain532)):mainDocumentsBefore532(row)};
+const mainDocumentBefore532=mainDocument502;
+mainDocument502=function(id,key){return policyMainDocuments532(policyItem(id)).find(doc=>doc.key===key)||mainDocumentBefore532(id,key)};
+function policyMainTable532(item){return mainDocumentTable502({id:item.id,_policyMain532:item.id})}
+const refreshMainDocumentsBefore532=refreshMainDocuments502;
+refreshMainDocuments502=function(id){
+ refreshMainDocumentsBefore532(id);
+ document.querySelectorAll('[data-policy-main532]').forEach(root=>{
+  const item=policyItem(root.dataset.policyMain532);if(item&&(item.id===id||psCoverSource(item)?.id===id))root.innerHTML=policyMainTable532(item);
+ });
+};
+psDocuments=function(item){
+ return section('เอกสารหลัก','<div data-policy-main532="'+escapeHTML(item.id)+'">'+policyMainTable532(item)+'</div>')+completeDocumentTable({...item.record,_requestKind:'policy'},false,false);
+};
+
+// v533: source detail links and approval-generated delivery/cancellation letters.
+function sourceDetailLink533(kind,id){
+ const row=reportRows.find(row=>row.id===id);if(!row||(kind==='cover'?!row.coverNote:!policyItem(id)))return '';
+ const url=new URL(location.href);url.hash=new URLSearchParams({smiDetail533:kind,item:id}).toString();
+ const label=kind==='cover'?'ดูรายละเอียด CoverNote เพิ่มเติม':'ดูรายละเอียดกรมธรรม์เพิ่มเติม';
+ return '<a class="source-detail533" data-source-detail533 href="'+escapeHTML(url.href)+'" target="_blank" rel="noopener" aria-label="'+escapeHTML(label)+' (เปิดแท็บใหม่)">'+escapeHTML(label)+'</a>';
+}
+function insertSourceDetail533(html,kind,id,selector){
+ const link=sourceDetailLink533(kind,id);if(!link)return html;const root=document.createElement('div');root.innerHTML=html;
+ const target=root.querySelector(selector);if(target&&!target.querySelector('[data-source-detail533]'))target.insertAdjacentHTML('beforeend','<div class="source-detail-actions533">'+link+'</div>');return root.innerHTML;
+}
+const ceEditorBefore533=ceEditor279;
+ceEditor279=function(){const html=ceEditorBefore533(),ctx=ce279.editor;return ctx?.type==='cancel'?insertSourceDetail533(html,'cover',ctx.sourceId,'.ce279-hero,.review-hero339'):html};
+const ceDetailBefore533=ceDetail279;
+ceDetail279=function(){const html=ceDetailBefore533(),q=cnEndorseRows279.find(q=>q.id===ce279.detailId);return q?.type==='cancel'?insertSourceDetail533(html,'cover',q.sourceId,'.ce279-hero,.review-hero339'):html};
+const eeRenderBefore533=eeRender;
+eeRender=function(){const result=eeRenderBefore533();if(!ee?.combined||ee.action!=='cancel'||!ee.source||ee.browsing)return result;
+ const wizard=document.querySelector('#endorsementEditView .ee-wizard');if(wizard&&!wizard.querySelector('[data-source-detail533]'))wizard.insertAdjacentHTML('afterbegin','<div class="source-detail-actions533">'+sourceDetailLink533('policy',ee.source.key?.replace(/^policy:/,''))+'</div>');return result;
+};
+const erRenderBefore533=erRender;
+erRender=function(){const result=erRenderBefore533(),q=endorsementRows.find(q=>q.id===erState.id);if(q?.combinedRequest?.action!=='cancel'&&q?.type!=='ยกเลิกกรมธรรม์')return result;
+ const hero=document.querySelector('#endorsementDecisionView .review-hero339');if(hero&&!hero.querySelector('[data-source-detail533]'))hero.insertAdjacentHTML('beforeend','<div class="source-detail-actions533">'+sourceDetailLink533('policy',q.sourceKey?.replace(/^policy:/,'')||erRequest(q)?.source?.key?.replace(/^policy:/,''))+'</div>');return result;
+};
+const sourceDetailStyle533=document.createElement('style');sourceDetailStyle533.textContent='.source-detail-actions533{margin-top:16px;margin-bottom:16px}.source-detail533{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}';document.head.append(sourceDetailStyle533);
+function approvalLetters533(kind,id){
+ const row=reportRows.find(row=>row.id===id),item=kind==='policy'?policyItem(id):null,number=kind==='cover'?row?.coverNote?.number:item?.policyNumber;if(!number)return [];
+ const deliveryType=kind==='cover'?16:17,cancelType=kind==='cover'?14:15,docs=[];
+ const add=(letterType,numberSuffix,request=null)=>{const master=generatedDocumentTypes509.find(type=>type.id===(letterType==='delivery'?deliveryType:cancelType));docs.push({key:'letter533:'+kind+':'+id+':'+letterType+(request?':'+request.id:''),number:numberSuffix,type:master.name,kind,owner:id,coverId:kind==='cover'?id:psCoverSource(item)?.id||id,render:'letter533',letterType,docType:'letter533-'+master.id,documentTypeId533:master.id,request:request?.id,subtype:'—'})};
+ add('delivery',number+'-DELIVERY');
+ const approved=kind==='cover'?cnEndorseRows279.filter(q=>q.sourceId===id&&q.type==='cancel'&&q.status==='approved'&&row.coverCancelled):endorsementRows.filter(q=>(q.sourceKey==='policy:'+id||erRequest(q)?.source?.key==='policy:'+id)&&(q.combinedRequest?.action==='cancel'||q.type==='ยกเลิกกรมธรรม์')&&['อนุมัติสลักหลัง','อนุมัติ'].includes(q.status)&&item.record._policyCancelled);
+ for(const q of approved)add('cancellation',(q.number||number)+'-NOTICE',q);
+ return docs;
+}
+function mergeLetters533(docs,letters){for(const doc of letters)if(!docs.some(existing=>existing.key===doc.key))docs.push(doc);return docs}
+const mainDocumentsBefore533=mainDocuments502;
+mainDocuments502=function(row){
+ const docs=mainDocumentsBefore533(row);if(row._policyMain532)return docs;
+ mergeLetters533(docs,approvalLetters533('cover',row.id));
+ for(const source of reportRows){const item=policyItemOf(source);if(item?.policyNumber&&sourceCN393(source)?.id===row.id)mergeLetters533(docs,approvalLetters533('policy',item.id))}
+ return docs;
+};
+const policyMainDocumentsBefore533=policyMainDocuments532;
+policyMainDocuments532=function(item){const docs=policyMainDocumentsBefore533(item);if(!item)return docs;const source=psCoverSource(item);if(source)mergeLetters533(docs,approvalLetters533('cover',source.id));return mergeLetters533(docs,approvalLetters533('policy',item.id))};
+const mainSnapshotBefore533=mainDocumentSnapshot502;
+mainDocumentSnapshot502=function(doc){if(doc.render!=='letter533')return mainSnapshotBefore533(doc);return JSON.stringify({doc,source:reportRows.find(row=>row.id===doc.owner),request:doc.kind==='cover'?cnEndorseRows279.find(q=>q.id===doc.request):endorsementRows.find(q=>q.id===doc.request)})};
+const letterMarkupBefore533=mainDocumentMarkup502;
+mainDocumentMarkup502=function(doc,ref){
+ if(doc.render!=='letter533')return letterMarkupBefore533(doc,ref);
+ const row=reportRows.find(row=>row.id===doc.owner),item=doc.kind==='policy'?policyItem(doc.owner):null,q=doc.kind==='cover'?cnEndorseRows279.find(q=>q.id===doc.request):endorsementRequest533(doc.request),r=q?.before||q?.combinedRequest?.before||(doc.kind==='cover'?row.coverNote.approvedSnapshot||row.record:item.record),number=doc.kind==='cover'?row.coverNote.number:item.policyNumber,label=doc.kind==='cover'?'CoverNote':'กรมธรรม์',cancel=doc.letterType==='cancellation',at=cancel?q?.decision?.at||q?.appliedAt||q?.updatedAt:doc.kind==='cover'?row.coverNote.generatedAt||row.coverNote.issuedDate:row.policyRequest?.issuedAt||item.history?.find(e=>e.transactionCode517==='APPROVE')?.at,reason=q?.reason||q?.combinedRequest?.cancelReason||'—';
+ const details=[['เลขที่เอกสาร',doc.number],['วันที่',at?dateTH(String(at).slice(0,10)):'—'],['เลขที่'+label,number],['ผู้ถือกรมธรรม์ / สถานศึกษา',r.K||row.title],...(cancel?[['เลขที่รายการสลักหลัง',q?.number||'—'],['เหตุผลที่ขอยกเลิก',reason]]:[])];
+ return '<article class="cn-print-document letter-document533"><div class="print-reference395"><strong>'+escapeHTML(ref.label)+'</strong><span>เลขที่'+escapeHTML(ref.label)+': '+escapeHTML(ref.reference)+'</span></div><p class="cn-eyebrow">SMI · เอกสารตัวอย่างจาก Prototype</p><h2>'+escapeHTML(doc.type)+'</h2>'+trackingInfo(details)+'<p>เรียน '+escapeHTML(r.K||row.title)+'</p><p>'+escapeHTML(cancel?'ขอแจ้งให้ทราบว่า รายการสลักหลังยกเลิก'+label+' เลขที่ '+number+' ได้รับการอนุมัติแล้ว ตามรายละเอียดรายการสลักหลังที่ระบุข้างต้น':'ขอนำส่งมอบเอกสาร'+label+' เลขที่ '+number+' สำหรับสถานศึกษาของท่าน โปรดตรวจสอบรายละเอียดความคุ้มครองในเอกสารที่นำส่ง')+'</p>'+(!cancel?trackingInfo([['เอกสารนำส่ง',doc.kind==='cover'?'เอกสารความคุ้มครองชั่วคราว':'เอกสารกรมธรรม์'],['วันเริ่มคุ้มครอง',coverageDate179(r.P,'P')],['วันสิ้นสุดคุ้มครอง',coverageDate179(r.Q,'Q')]]):'')+printSignatures395()+'</article>';
+};
+function endorsementRequest533(id){return endorsementRows.find(q=>q.id===id)}
+const documentTypeBefore533=documentType509;
+documentType509=function(event,context={}){const match=/^letter533-(14|15|16|17)$/.exec(event.documentType415||'');return match?Number(match[1]):documentTypeBefore533(event,context)};
+// Open source details in a separate tab so cancellation forms keep their unsaved state.
+const sourceRoute533=new URLSearchParams(location.hash.slice(1));
+if(['cover','policy'].includes(sourceRoute533.get('smiDetail533')))queueMicrotask(()=>{
+ const kind=sourceRoute533.get('smiDetail533'),id=sourceRoute533.get('item'),row=reportRows.find(row=>row.id===id);if(!row||(kind==='cover'?!row.coverNote:!policyItem(id)))return toast('ไม่พบรายการต้นทาง');
+ if(kind==='cover')cnSearchOpen263(id);else psOpenItem(id,'overview');
+});
+
+// v534: show the source-detail link at the right of the cancellation summary.
+function placeSourceDetail534(root,summary){
+ const action=root?.querySelector('.source-detail-actions533');if(!action||!summary)return;
+ const heading=summary.querySelector(':scope>h2'),intro=heading?.nextElementSibling;
+ const row=document.createElement('div');row.className='source-detail-row534';
+ if(heading){heading.after(row);if(intro?.matches('p.modehint'))row.append(intro)}
+ else {const firstSection=summary.querySelector(':scope>.section');if(firstSection)firstSection.before(row);else summary.prepend(row)}
+ row.append(action);
+}
+function placeSourceHTML534(html,selector){const root=document.createElement('div');root.innerHTML=html;placeSourceDetail534(root,root.querySelector(selector));return root.innerHTML}
+const ceDetailBefore534=ceDetail279;
+ceDetail279=function(){const html=ceDetailBefore534();return placeSourceHTML534(html,'.review-body339')};
+const ceEditorBefore534=ceEditor279;
+ceEditor279=function(){const html=ceEditorBefore534();return placeSourceHTML534(html,'.ce281-cancel-details')};
+const erRenderBefore534=erRender;
+erRender=function(){const result=erRenderBefore534(),root=document.querySelector('#endorsementDecisionView');placeSourceDetail534(root,root?.querySelector('.en186-review-summary'));return result};
+const eeRenderBefore534=eeRender;
+eeRender=function(){const result=eeRenderBefore534(),root=document.querySelector('#endorsementEditView');placeSourceDetail534(root,root?.querySelector('#ecContent'));return result};
+const sourceDetailStyle534=document.createElement('style');sourceDetailStyle534.textContent=`
+.source-detail-row534{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:12px 0 24px}
+.source-detail-row534>p.modehint{flex:1;min-width:200px;margin:0}
+.source-detail-row534>.source-detail-actions533{flex:0 0 auto;margin:0 0 0 auto}
+@media(max-width:600px){.source-detail-row534{gap:12px}.source-detail-row534>p.modehint{flex-basis:100%}}
+`;document.head.append(sourceDetailStyle534);
+
+// v535: source details belong to the cancellation inspection notice, only on the details step.
+placeSourceDetail534=function(root,summary){
+ const action=root?.querySelector('.source-detail-actions533');if(!action)return;
+ if(!summary||(summary.id==='ecContent'&&ee?.step!==0)){action.remove();return}
+ let notice=[...summary.querySelectorAll('.notice')].find(node=>/ตรวจสอบข้อมูล.*ก่อน.*ยกเลิก/.test(node.textContent));
+ if(!notice&&summary.matches('.ce281-cancel-details')){
+  const previous=summary.previousElementSibling;if(previous?.matches('.notice')&&/ตรวจสอบข้อมูล.*ก่อน.*ยกเลิก/.test(previous.textContent))notice=previous;
+ }
+ if(!notice&&summary.matches('.review-body339')){
+  const details=summary.querySelector('.ce281-cancel-details');if(details){notice=document.createElement('div');notice.className='notice';notice.textContent='ตรวจสอบข้อมูล CoverNote ทั้งหมดก่อนขอยกเลิก CoverNote';details.prepend(notice)}
+ }
+ if(!notice){action.remove();return}
+ notice.classList.add('cancel-inspection-notice536');notice.append(action);
+};
+const sourceDetailStyle535=document.createElement('style');sourceDetailStyle535.textContent=`
+.cancel-inspection-row535{display:flex;align-items:center;gap:16px;margin:0 0 20px}
+.cancel-inspection-row535>.notice{flex:1;min-width:0;margin:0!important}
+.cancel-inspection-row535>.source-detail-actions533{flex:0 0 auto;margin:0}
+@media(max-width:600px){.cancel-inspection-row535{flex-wrap:wrap;gap:12px}.cancel-inspection-row535>.notice{flex-basis:100%}.cancel-inspection-row535>.source-detail-actions533{margin-left:auto}}
+`;document.head.append(sourceDetailStyle535);
+
+
+// v536: contextual text links inside the cancellation inspection notice.
+const sourceDetailStyle536=document.createElement('style');sourceDetailStyle536.textContent=`
+.cancel-inspection-notice536{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 20px}
+.cancel-inspection-notice536>.source-detail-actions533{flex:0 0 auto;margin:0 0 0 auto}
+.cancel-inspection-notice536 .source-detail533{display:inline;color:#007AC2;font:inherit;text-decoration:underline;text-underline-offset:2px;background:none;border:0;border-radius:0;padding:0;min-height:0;box-shadow:none;white-space:nowrap}
+.cancel-inspection-notice536 .source-detail533:hover{color:#007AC2}
+.cancel-inspection-notice536 .source-detail533:focus-visible{outline:2px solid #0087bd;outline-offset:4px}
+`;document.head.append(sourceDetailStyle536);
+
+// v539: unissued policy rosters do not import, expose or search Customer IDs.
+function policyRosterUnissued539(record){
+ if(!record)return false;
+ const id=record._policyItemId||record._reportId,item=policyItem(id)||policyItems().find(item=>item.record===record);
+ if(item)return !item.policyNumber;
+ if(policyEditContext&&record===records[current])return true;
+ return record._requestKind==='policy'&&!record._issuedPolicyNumber;
+}
+function policyRosterImport539(){return !!policyEditContext&&policyRosterUnissued539(records[current])}
+const parseRosterBefore539=parseInsuredRoster;
+parseInsuredRoster=function(sheets){const people=parseRosterBefore539(sheets);if(policyRosterImport539())for(const person of people)delete person.customerId;return people};
+const rosterMarkupBefore539=rosterTableMarkup;
+rosterTableMarkup=function(record,editable=false){
+ const html=rosterMarkupBefore539(record,editable);if(!policyRosterUnissued539(record))return html;
+ const root=document.createElement('div');root.innerHTML=html;
+ root.querySelectorAll('.policy-roster-table').forEach(table=>{
+  const head=table.tHead?.rows[0],index=head?[...head.cells].findIndex(cell=>cell.textContent.trim()==='Customer ID'):-1;
+  if(index>=0){head.deleteCell(index);for(const row of table.tBodies[0]?.rows||[])if(!row.querySelector('[colspan]')&&row.cells[index])row.deleteCell(index)}
+  [...(table.tBodies[0]?.rows||[])].forEach((tr,index)=>{
+   const person=rosterRows(record)[index];if(!person)return;
+   tr.dataset.policyRosterSearch215=[index+1,person.name,person.prefix,person.firstName,person.lastName,person.type,person.grade,person.studentId,person.nationalId,person.passport,person.identity,person.phone].filter(value=>value!=null).join(' ').toLocaleLowerCase('th').replace(/\s+/g,'');
+  });
+ });
+ root.querySelectorAll('input[placeholder]').forEach(input=>{input.placeholder=input.placeholder.replace(/\s*(?:หรือ|\/)\s*Customer ID/gi,'').replace(/Customer ID/gi,'')});
+ return root.innerHTML;
+};
+const personEditorBefore539=insuredPersonEditor;
+insuredPersonEditor=function(person,options={}){
+ if(!policyRosterImport539())return personEditorBefore539(person,options);
+ const result=personEditorBefore539(person,{...options,save:updated=>{const clean={...updated};delete clean.customerId;return options.save(clean)}});
+ document.querySelector('#modalRoot [data-insured-field="customerId"]')?.closest('.field')?.remove();return result;
+};
+const fullRosterBefore539=showFullRoster207;
+showFullRoster207=function(record){const result=fullRosterBefore539(record);if(policyRosterUnissued539(record)){const input=document.getElementById('rosterFullQuery207');if(input)input.placeholder='ค้นหาชื่อ เลขบัตรประชาชน Passport หรือเบอร์โทร'}return result};
+const policyBodyBefore539=psItemBody;
+psItemBody=function(item,source){const html=policyBodyBefore539(item,source);return policyRosterUnissued539(item.record)?html.replace(/\s*หรือ Customer ID/g,''):html};
+
 
 </script></body></html>
